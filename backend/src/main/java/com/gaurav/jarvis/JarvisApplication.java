@@ -1,9 +1,12 @@
 package com.gaurav.jarvis;
 
+import com.gaurav.jarvis.config.MemoryProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 @SpringBootApplication
+@EnableConfigurationProperties(MemoryProperties.class)
 public class JarvisApplication {
 
     public static void main(String[] args) {

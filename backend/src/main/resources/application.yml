@@ -6,10 +6,23 @@ spring:
     name: jarvis-backend
   mvc:
     async:
-      # Local models can take well over 30s (Spring's default) to load into
-      # memory on a cold start. ChatService applies its own 4-minute Flux
-      # timeout first, so this is mainly a safety net.
       request-timeout: 300000
+  datasource:
+    url: jdbc:mysql://localhost:3306/jarvis?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    # Override with env MYSQL_PASSWORD if your root password differs
+    password: ${MYSQL_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: true
+    show-sql: false
   ai:
     ollama:
       base-url: http://localhost:11434
@@ -19,3 +32,8 @@ spring:
         options:
           model: llama3.2
           temperature: 0.7
+
+jarvis:
+  memory:
+    max-messages: 20
+    max-estimated-tokens: 8000

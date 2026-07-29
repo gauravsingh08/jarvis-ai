@@ -13,7 +13,6 @@ import reactor.core.publisher.Flux;
 
 /**
  * REST layer only — validates input and delegates to ChatService.
- * No AI or business logic belongs here.
  */
 @RestController
 @RequestMapping("/api")
@@ -27,17 +26,24 @@ public class ChatController {
 
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        String answer = chatService.chat(request.message(), request.model(), request.temperature());
+        String answer = chatService.chat(
+                request.conversationId(),
+                request.message(),
+                request.model(),
+                request.temperature(),
+                request.isRegenerate()
+        );
         return new ChatResponse(answer);
     }
 
-    /**
-     * Streams the answer as plain text chunks as soon as Ollama generates them.
-     * Spring MVC can return a Flux<String> directly (no WebFlux app needed) and
-     * writes each emitted chunk to the response as it arrives.
-     */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_PLAIN_VALUE)
     public Flux<String> streamChat(@Valid @RequestBody ChatRequest request) {
-        return chatService.streamChat(request.message(), request.model(), request.temperature());
+        return chatService.streamChat(
+                request.conversationId(),
+                request.message(),
+                request.model(),
+                request.temperature(),
+                request.isRegenerate()
+        );
     }
 }

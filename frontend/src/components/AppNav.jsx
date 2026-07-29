@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 const links = [
   { to: '/', label: 'Chat' },
   { to: '/embeddings', label: 'Embeddings' },
+  { to: '/semantic-search', label: 'Semantic Search' },
 ];
 
 export default function AppNav() {

@@ -110,6 +110,32 @@ public class EmbeddingService {
         }
     }
 
+    /**
+     * Returns the raw float vector for storage / ANN search.
+     * Preferred by VectorStoreService (avoids Double boxing round-trip).
+     */
+    public float[] embedToVector(String text, String modelOverride) {
+        if (text == null || text.isBlank()) {
+            throw new EmbeddingException("Text must not be blank");
+        }
+        String model = resolveModel(modelOverride);
+        try {
+            return callEmbeddingModel(text.trim(), model);
+        } catch (EmbeddingException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new EmbeddingException(
+                    "Embedding model unavailable or invalid. Is Ollama running and is '"
+                            + model + "' installed?",
+                    ex
+            );
+        }
+    }
+
+    public String resolveEmbeddingModel(String modelOverride) {
+        return resolveModel(modelOverride);
+    }
+
     private float[] callEmbeddingModel(String text, String model) {
         OllamaOptions options = OllamaOptions.builder().model(model).build();
         EmbeddingRequest request = new EmbeddingRequest(List.of(text), options);

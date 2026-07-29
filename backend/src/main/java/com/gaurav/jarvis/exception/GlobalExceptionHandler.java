@@ -16,6 +16,8 @@ public class GlobalExceptionHandler {
 
     private static final String AI_UNAVAILABLE_MESSAGE = "AI service unavailable. Is Ollama running?";
     private static final String DB_UNAVAILABLE_MESSAGE = "Database unavailable. Is MySQL running?";
+    private static final String VECTOR_DB_UNAVAILABLE_MESSAGE =
+            "Vector database unavailable. Is PostgreSQL running with pgvector?";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex) {
@@ -26,25 +28,35 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
-    @ExceptionHandler(ConversationNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleNotFound(ConversationNotFoundException ex) {
+    @ExceptionHandler({ConversationNotFoundException.class, VectorNotFoundException.class})
+    public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(EmbeddingException.class)
     public ResponseEntity<Map<String, String>> handleEmbedding(EmbeddingException ex) {
-        return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(VectorStoreException.class)
+    public ResponseEntity<Map<String, String>> handleVectorStore(VectorStoreException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<?> handleDatabase(DataAccessException ex, HttpServletRequest request) {
-        if (request.getRequestURI().endsWith("/stream")) {
+        String uri = request.getRequestURI();
+        String message = uri != null && uri.startsWith("/api/vector")
+                ? VECTOR_DB_UNAVAILABLE_MESSAGE
+                : DB_UNAVAILABLE_MESSAGE;
+        if (uri != null && uri.endsWith("/stream")) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.TEXT_PLAIN)
-                    .body("\n\n[" + DB_UNAVAILABLE_MESSAGE + "]");
+                    .body("\n\n[" + message + "]");
         }
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", DB_UNAVAILABLE_MESSAGE));
+                .body(Map.of("error", message));
     }
 
     @ExceptionHandler(Exception.class)

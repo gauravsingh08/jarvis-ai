@@ -43,3 +43,17 @@ jarvis:
   embeddings:
     # Default Ollama embedding model (pull with: ollama pull nomic-embed-text)
     default-model: nomic-embed-text
+  vector:
+    enabled: true
+    # Must match nomic-embed-text output size
+    dimensions: 768
+    default-top-k: 10
+    default-min-similarity: 0.0
+    # hnsw (recommended for interactive search) | ivfflat
+    index-type: hnsw
+    seed-sample-data: true
+    datasource:
+      url: jdbc:postgresql://localhost:5432/jarvis_vector
+      username: postgres
+      # Override with env POSTGRES_PASSWORD if different
+      password: ${POSTGRES_PASSWORD:postgres}

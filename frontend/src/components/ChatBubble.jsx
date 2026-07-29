@@ -1,3 +1,5 @@
+import MessageContent from './MessageContent';
+
 function Avatar({ role }) {
   const isUser = role === 'user';
 
@@ -40,7 +42,7 @@ export default function ChatBubble({ role, content }) {
               : { background: 'var(--assistant-bubble)' }
           }
         >
-          {content}
+          <MessageContent content={content} isUser={isUser} />
         </div>
       </div>
     </div>

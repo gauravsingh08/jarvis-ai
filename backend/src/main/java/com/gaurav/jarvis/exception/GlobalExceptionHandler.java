@@ -31,6 +31,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
     }
 
+    @ExceptionHandler(EmbeddingException.class)
+    public ResponseEntity<Map<String, String>> handleEmbedding(EmbeddingException ex) {
+        return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+    }
+
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<?> handleDatabase(DataAccessException ex, HttpServletRequest request) {
         if (request.getRequestURI().endsWith("/stream")) {

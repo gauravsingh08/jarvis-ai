@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AppNav from '../components/AppNav';
 import ChatBubble from '../components/ChatBubble';
 import ChatInput from '../components/ChatInput';
 import EmptyState from '../components/EmptyState';
@@ -281,6 +282,7 @@ export default function ChatPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <AppNav />
             <ModelSelector selectedModel={selectedModel} onChange={setSelectedModel} disabled={streaming} />
             <TemperatureSlider temperature={temperature} onChange={setTemperature} disabled={streaming} />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />

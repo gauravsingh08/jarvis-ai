@@ -42,6 +42,26 @@ public class OllamaModelService {
                 .toList();
     }
 
+    /**
+     * Returns installed models that look like embedding models (name heuristics).
+     * Chat models like llama3.2 are excluded so the playground stays usable.
+     */
+    public List<String> listEmbeddingModels() {
+        return listInstalledModels().stream()
+                .filter(OllamaModelService::looksLikeEmbeddingModel)
+                .toList();
+    }
+
+    static boolean looksLikeEmbeddingModel(String name) {
+        String lower = name.toLowerCase();
+        return lower.contains("embed")
+                || lower.contains("nomic")
+                || lower.contains("minilm")
+                || lower.contains("bge")
+                || lower.contains("e5")
+                || lower.contains("mxbai");
+    }
+
     /** Shape of Ollama's GET /api/tags response — an internal integration detail, not our own API contract. */
     private record TagsResponse(List<ModelEntry> models) {
     }

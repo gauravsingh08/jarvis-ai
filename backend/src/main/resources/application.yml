@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: jarvis-backend
+  mvc:
+    async:
+      # Local models can take well over 30s (Spring's default) to load into
+      # memory on a cold start. ChatService applies its own 4-minute Flux
+      # timeout first, so this is mainly a safety net.
+      request-timeout: 300000
   ai:
     ollama:
       base-url: http://localhost:11434

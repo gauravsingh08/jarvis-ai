@@ -8,8 +8,8 @@ const suggestions = [
 export default function EmptyState({ onSuggestionClick }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 py-12">
-      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-2xl shadow-indigo-500/30">
-        <span className="text-3xl font-bold text-white">J</span>
+      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <span className="text-xl font-semibold text-[var(--accent)]">J</span>
       </div>
       <h2 className="mb-2 text-2xl font-semibold text-[var(--text)]">How can I help you today?</h2>
       <p className="mb-10 max-w-md text-center text-[var(--text-muted)]">
@@ -21,7 +21,7 @@ export default function EmptyState({ onSuggestionClick }) {
             key={text}
             type="button"
             onClick={() => onSuggestionClick(text)}
-            className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left text-sm text-[var(--text)] shadow-sm transition-all hover:border-[var(--accent)] hover:shadow-[0_0_20px_var(--accent-glow)]"
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left text-sm text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-elevated)]"
           >
             {text}
           </button>

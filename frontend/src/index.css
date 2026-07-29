@@ -3,39 +3,37 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f4f4f5;
-  --bg-gradient: linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #f4f4f5 100%);
-  --surface: #ffffff;
+  --bg: #ffffff;
+  --surface: #f7f7f8;
   --surface-elevated: #ffffff;
-  --border: #e4e4e7;
-  --text: #18181b;
-  --text-muted: #71717a;
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
-  --accent-glow: rgba(99, 102, 241, 0.25);
-  --user-bubble: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --assistant-bubble: #f4f4f5;
-  --assistant-text: #27272a;
+  --border: #e5e5e7;
+  --text: #0d0d0f;
+  --text-muted: #6b6b76;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-glow: rgba(37, 99, 235, 0.16);
+  --user-bubble: #2563eb;
+  --assistant-bubble: #f7f7f8;
+  --assistant-text: #17171a;
   --input-bg: #ffffff;
-  --header-blur: rgba(255, 255, 255, 0.8);
+  --header-blur: rgba(255, 255, 255, 0.85);
 }
 
 .dark {
-  --bg: #0a0a0b;
-  --bg-gradient: linear-gradient(135deg, #0a0a0b 0%, #0f0f14 40%, #0a0a12 100%);
-  --surface: #18181b;
-  --surface-elevated: #1f1f23;
-  --border: #27272a;
-  --text: #fafafa;
-  --text-muted: #a1a1aa;
-  --accent: #818cf8;
-  --accent-hover: #6366f1;
-  --accent-glow: rgba(129, 140, 248, 0.2);
-  --user-bubble: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
-  --assistant-bubble: #27272a;
+  --bg: #0e0e10;
+  --surface: #19191c;
+  --surface-elevated: #202024;
+  --border: #2a2a2e;
+  --text: #ececee;
+  --text-muted: #96969e;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-glow: rgba(59, 130, 246, 0.18);
+  --user-bubble: #3b82f6;
+  --assistant-bubble: #19191c;
   --assistant-text: #e4e4e7;
-  --input-bg: #18181b;
-  --header-blur: rgba(10, 10, 11, 0.85);
+  --input-bg: #19191c;
+  --header-blur: rgba(14, 14, 16, 0.85);
 }
 
 * {
@@ -54,13 +52,12 @@ body,
 body {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg);
-  background-image: var(--bg-gradient);
   color: var(--text);
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -69,8 +66,13 @@ body {
   40% { opacity: 1; transform: scale(1); }
 }
 
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
 .animate-fade-in {
-  animation: fadeIn 0.35s ease-out forwards;
+  animation: fadeIn 0.25s ease-out forwards;
 }
 
 .typing-dot {
@@ -78,3 +80,11 @@ body {
 }
 .typing-dot:nth-child(2) { animation-delay: 0.2s; }
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+.typing-cursor {
+  animation: blink 1s step-end infinite;
+}
+
+.scroll-smooth-y {
+  scroll-behavior: smooth;
+}

@@ -1,3 +1,4 @@
+import MessageActions from './MessageActions';
 import MessageContent from './MessageContent';
 
 function Avatar({ role }) {
@@ -5,10 +6,10 @@ function Avatar({ role }) {
 
   return (
     <div
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
         isUser
-          ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25'
-          : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--accent)]'
+          ? 'bg-[var(--accent)] text-white'
+          : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
       }`}
     >
       {isUser ? 'You' : 'J'}
@@ -16,12 +17,12 @@ function Avatar({ role }) {
   );
 }
 
-export default function ChatBubble({ role, content }) {
+export default function ChatBubble({ role, content, streaming, timestamp, onRegenerate, actionsDisabled }) {
   const isUser = role === 'user';
 
   return (
     <div
-      className={`animate-fade-in flex w-full gap-3 px-4 py-3 md:px-8 ${
+      className={`animate-fade-in flex w-full gap-3 px-4 py-2.5 md:px-8 ${
         isUser ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
@@ -31,7 +32,7 @@ export default function ChatBubble({ role, content }) {
           {isUser ? 'You' : 'JARVIS'}
         </span>
         <div
-          className={`rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
+          className={`rounded-2xl px-4 py-3 text-[15px] leading-relaxed ${
             isUser
               ? 'rounded-tr-md text-white'
               : 'rounded-tl-md border border-[var(--border)] text-[var(--assistant-text)]'
@@ -43,7 +44,22 @@ export default function ChatBubble({ role, content }) {
           }
         >
           <MessageContent content={content} isUser={isUser} />
+          {streaming && (
+            <span
+              className="typing-cursor ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-[var(--accent)]"
+              aria-hidden="true"
+            />
+          )}
         </div>
+
+        {!isUser && !streaming && content && (
+          <MessageActions
+            content={content}
+            timestamp={timestamp}
+            onRegenerate={onRegenerate}
+            disabled={actionsDisabled}
+          />
+        )}
       </div>
     </div>
   );

@@ -67,6 +67,50 @@ public class ConversationService {
             String model,
             Double temperature
     ) {
+        Conversation conversation = recordUserTurn(conversationId, userMessage, regenerate, model, temperature);
+        return toSpringMessages(buildContextWindow(conversation));
+    }
+
+    /**
+     * Persists the user turn like {@link #preparePromptMessages} but returns only the
+     * conversation memory window as Spring AI messages — no extra JARVIS system prompt.
+     * RAG PromptBuilder composes the full message list.
+     */
+    @Transactional
+    public RagMemoryContext prepareRagUserTurn(
+            String conversationId,
+            String userMessage,
+            boolean regenerate,
+            String model,
+            Double temperature
+    ) {
+        Conversation conversation = recordUserTurn(conversationId, userMessage, regenerate, model, temperature);
+        List<Message> memoryMessages = toSpringMessages(buildContextWindow(conversation));
+        return new RagMemoryContext(memoryMessages);
+    }
+
+    /**
+     * Additive for RAG: same as {@link #prepareRagUserTurn} but returns the message list directly.
+     */
+    @Transactional
+    public List<Message> prepareRagMemoryMessages(
+            String conversationId,
+            String userMessage,
+            boolean regenerate,
+            String model,
+            Double temperature
+    ) {
+        return prepareRagUserTurn(conversationId, userMessage, regenerate, model, temperature)
+                .memoryMessages();
+    }
+
+    private Conversation recordUserTurn(
+            String conversationId,
+            String userMessage,
+            boolean regenerate,
+            String model,
+            Double temperature
+    ) {
         Conversation conversation = memoryService.getOrCreate(conversationId);
         memoryService.updateSettings(conversationId, model, temperature);
 
@@ -82,8 +126,7 @@ public class ConversationService {
             }
             conversation = memoryService.getOrCreate(conversationId);
         }
-
-        return toSpringMessages(buildContextWindow(conversation));
+        return conversation;
     }
 
     public void appendAssistantReply(String conversationId, String content) {
@@ -237,5 +280,11 @@ public class ConversationService {
                 entity.getCreatedAt(),
                 entity.getMessageOrder()
         );
+    }
+
+    /**
+     * Conversation memory messages for RAG (history window after recording the user turn).
+     */
+    public record RagMemoryContext(List<Message> memoryMessages) {
     }
 }

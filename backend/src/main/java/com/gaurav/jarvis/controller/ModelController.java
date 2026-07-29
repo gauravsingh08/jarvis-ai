@@ -23,6 +23,8 @@ public class ModelController {
 
     @GetMapping("/models")
     public List<String> listModels() {
-        return ollamaModelService.listInstalledModels();
+        // Embedding-only models (e.g. nomic-embed-text) must not appear in the chat dropdown —
+        // Ollama returns HTTP 400 if they are used with /api/chat.
+        return ollamaModelService.listChatModels();
     }
 }

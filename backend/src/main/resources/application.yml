@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: jarvis-backend
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
   mvc:
     async:
       request-timeout: 300000
@@ -57,3 +61,15 @@ jarvis:
       username: postgres
       # Override with env POSTGRES_PASSWORD if different
       password: ${POSTGRES_PASSWORD:postgres}
+  knowledge:
+    storage-path: ${JARVIS_KNOWLEDGE_PATH:./data/knowledge}
+    max-file-size-mb: 25
+    # Overlap keeps sentences that straddle chunk boundaries recoverable —
+    # without it, a question about a concept spanning two chunks often misses half the answer.
+    chunk-size: 800
+    chunk-overlap: 200
+    top-k: 5
+    min-similarity: 0.35
+    max-context-chars: 12000
+    embedding-model: nomic-embed-text
+    allowed-extensions: pdf,docx,txt,md,markdown,html,htm

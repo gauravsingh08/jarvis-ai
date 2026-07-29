@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AppNav from '../components/AppNav';
 import ChatBubble from '../components/ChatBubble';
 import ChatInput from '../components/ChatInput';
+import DeveloperPanel from '../components/DeveloperPanel';
 import EmptyState from '../components/EmptyState';
 import LoadingIndicator from '../components/LoadingIndicator';
 import ModelSelector from '../components/ModelSelector';
 import Sidebar from '../components/Sidebar';
+import SourceCitations from '../components/SourceCitations';
 import TemperatureSlider from '../components/TemperatureSlider';
 import ThemeToggle from '../components/ThemeToggle';
 import { useTheme } from '../hooks/useTheme';
@@ -16,9 +18,12 @@ import {
   fetchConversations,
   renameConversation,
 } from '../services/conversationApi';
+import { fetchKnowledgeDocument, knowledgeDownloadUrl } from '../services/knowledgeApi';
+import { streamRagMessage } from '../services/ragApi';
 
 const FALLBACK_ERROR_TEXT = 'Sorry, I could not reach the AI service. Is the backend and Ollama running?';
 const LAST_CONV_KEY = 'jarvis-last-conversation-id';
+const KB_TOGGLE_KEY = 'jarvis-use-knowledge';
 
 function createMessage(role, content, extra = {}) {
   return { id: crypto.randomUUID(), role, content, timestamp: Date.now(), ...extra };
@@ -44,6 +49,9 @@ export default function ChatPage() {
   const [streaming, setStreaming] = useState(false);
   const [selectedModel, setSelectedModel] = useState('');
   const [temperature, setTemperature] = useState(0.7);
+  const [useKnowledge, setUseKnowledge] = useState(() => localStorage.getItem(KB_TOGGLE_KEY) === 'true');
+  const [ragMeta, setRagMeta] = useState(null);
+  const [sourcePreview, setSourcePreview] = useState(null);
   const { theme, toggleTheme } = useTheme();
   const messagesEndRef = useRef(null);
   const scrollContainerRef = useRef(null);
@@ -57,10 +65,14 @@ export default function ChatPage() {
   }, [conversationId]);
 
   useEffect(() => {
+    localStorage.setItem(KB_TOGGLE_KEY, String(useKnowledge));
+  }, [useKnowledge]);
+
+  useEffect(() => {
     if (shouldAutoScrollRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, loading]);
+  }, [messages, loading, ragMeta]);
 
   const handleScroll = () => {
     const el = scrollContainerRef.current;
@@ -87,6 +99,7 @@ export default function ChatPage() {
     abortControllerRef.current?.abort();
     setLoading(true);
     setStreaming(false);
+    setRagMeta(null);
     try {
       const detail = await fetchConversation(id);
       setConversationId(detail.id);
@@ -102,7 +115,6 @@ export default function ChatPage() {
     }
   }, []);
 
-  // Initial load: sidebar + restore last conversation when possible
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -125,14 +137,29 @@ export default function ChatPage() {
     };
   }, [refreshSidebar, openConversation]);
 
+  const applyToken = (id, isRegenerate, chunk, firstChunkReceivedRef) => {
+    if (!firstChunkReceivedRef.current) {
+      firstChunkReceivedRef.current = true;
+      setLoading(false);
+      if (isRegenerate) {
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: chunk } : m)));
+      } else {
+        setMessages((prev) => [...prev, createMessage('assistant', chunk, { id, streaming: true })]);
+      }
+    } else {
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: m.content + chunk } : m)));
+    }
+  };
+
   const runAssistantStream = async (promptText, assistantId = null) => {
     setLoading(true);
     setStreaming(true);
+    setRagMeta(null);
     shouldAutoScrollRef.current = true;
 
     const isRegenerate = assistantId !== null;
     const id = assistantId ?? crypto.randomUUID();
-    let firstChunkReceived = false;
+    const firstChunkReceivedRef = { current: false };
 
     if (isRegenerate) {
       setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: '', streaming: true } : m)));
@@ -141,52 +168,53 @@ export default function ChatPage() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    await streamMessage(
-      promptText,
-      {
-        conversationId: conversationIdRef.current,
-        model: selectedModel,
-        temperature,
-        regenerate: isRegenerate,
-      },
-      {
+    const commonOpts = {
+      conversationId: conversationIdRef.current,
+      model: selectedModel,
+      temperature,
+      regenerate: isRegenerate,
+    };
+
+    const finishOk = () => {
+      setLoading(false);
+      setStreaming(false);
+      abortControllerRef.current = null;
+      if (firstChunkReceivedRef.current) {
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, streaming: false } : m)));
+      }
+      refreshSidebar();
+    };
+
+    const finishErr = (err) => {
+      setLoading(false);
+      setStreaming(false);
+      abortControllerRef.current = null;
+      const text = err?.message || FALLBACK_ERROR_TEXT;
+      if (firstChunkReceivedRef.current) {
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, streaming: false } : m)));
+      } else if (isRegenerate) {
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: text, streaming: false } : m)));
+      } else {
+        setMessages((prev) => [...prev, createMessage('assistant', text, { id })]);
+      }
+    };
+
+    if (useKnowledge) {
+      await streamRagMessage(promptText, commonOpts, {
         signal: controller.signal,
-        onChunk: (chunk) => {
-          if (!firstChunkReceived) {
-            firstChunkReceived = true;
-            setLoading(false);
-            if (isRegenerate) {
-              setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: chunk } : m)));
-            } else {
-              setMessages((prev) => [...prev, createMessage('assistant', chunk, { id, streaming: true })]);
-            }
-          } else {
-            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: m.content + chunk } : m)));
-          }
-        },
-        onDone: () => {
-          setLoading(false);
-          setStreaming(false);
-          abortControllerRef.current = null;
-          if (firstChunkReceived) {
-            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, streaming: false } : m)));
-          }
-          refreshSidebar();
-        },
-        onError: () => {
-          setLoading(false);
-          setStreaming(false);
-          abortControllerRef.current = null;
-          if (firstChunkReceived) {
-            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, streaming: false } : m)));
-          } else if (isRegenerate) {
-            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: FALLBACK_ERROR_TEXT, streaming: false } : m)));
-          } else {
-            setMessages((prev) => [...prev, createMessage('assistant', FALLBACK_ERROR_TEXT, { id })]);
-          }
-        },
-      },
-    );
+        onToken: (chunk) => applyToken(id, isRegenerate, chunk, firstChunkReceivedRef),
+        onMeta: (meta) => setRagMeta(meta),
+        onDone: finishOk,
+        onError: finishErr,
+      });
+    } else {
+      await streamMessage(promptText, commonOpts, {
+        signal: controller.signal,
+        onChunk: (chunk) => applyToken(id, isRegenerate, chunk, firstChunkReceivedRef),
+        onDone: finishOk,
+        onError: () => finishErr(),
+      });
+    }
   };
 
   const handleSend = async (text) => {
@@ -211,6 +239,7 @@ export default function ChatPage() {
     setConversationId(nextId);
     conversationIdRef.current = nextId;
     setMessages([]);
+    setRagMeta(null);
     setLoading(false);
     setStreaming(false);
     shouldAutoScrollRef.current = true;
@@ -239,6 +268,20 @@ export default function ChatPage() {
       }
     } catch {
       setSidebarError('Could not delete conversation.');
+    }
+  };
+
+  const openSource = async (source) => {
+    try {
+      if (source.knowledgeDocumentId || source.documentId) {
+        const docId = source.knowledgeDocumentId || source.documentId;
+        const doc = await fetchKnowledgeDocument(docId);
+        setSourcePreview({ doc, source });
+      } else {
+        setSourcePreview({ doc: null, source });
+      }
+    } catch {
+      setSourcePreview({ doc: null, source });
     }
   };
 
@@ -277,11 +320,23 @@ export default function ChatPage() {
             </div>
             <div>
               <h1 className="text-base font-semibold tracking-tight text-[var(--text)]">JARVIS AI</h1>
-              <p className="text-xs text-[var(--text-muted)]">Local · Private · Persistent</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {useKnowledge ? 'Knowledge mode · RAG' : 'Local · Private · Persistent'}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text-muted)]">
+              <input
+                type="checkbox"
+                checked={useKnowledge}
+                disabled={streaming}
+                onChange={(e) => setUseKnowledge(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Use Knowledge Base
+            </label>
             <AppNav />
             <ModelSelector selectedModel={selectedModel} onChange={setSelectedModel} disabled={streaming} />
             <TemperatureSlider temperature={temperature} onChange={setTemperature} disabled={streaming} />
@@ -307,6 +362,10 @@ export default function ChatPage() {
                   />
                 ))}
                 {loading && <LoadingIndicator />}
+                {!streaming && ragMeta?.sources && (
+                  <SourceCitations sources={ragMeta.sources} onOpenSource={openSource} />
+                )}
+                {!streaming && ragMeta && <DeveloperPanel meta={ragMeta} />}
                 <div ref={messagesEndRef} />
               </div>
             )}
@@ -315,6 +374,41 @@ export default function ChatPage() {
           <ChatInput onSend={handleSend} onStop={handleStop} isStreaming={streaming} />
         </main>
       </div>
+
+      {sourcePreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSourcePreview(null)}>
+          <div
+            className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold">
+              {sourcePreview.source.documentName || sourcePreview.doc?.originalFilename || 'Source'}
+            </h3>
+            <p className="mt-2 text-xs text-[var(--text-muted)]">
+              {sourcePreview.source.pageNumber != null ? `Page ${sourcePreview.source.pageNumber}` : ''}
+              {sourcePreview.source.chunkNumber != null ? ` · Chunk ${sourcePreview.source.chunkNumber}` : ''}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--text)]">
+              {sourcePreview.source.content || sourcePreview.source.text || 'No chunk text available.'}
+            </p>
+            {sourcePreview.doc && (
+              <a
+                href={knowledgeDownloadUrl(sourcePreview.doc.id)}
+                className="mt-4 inline-block rounded-xl bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-white"
+              >
+                Download original
+              </a>
+            )}
+            <button
+              type="button"
+              className="mt-3 ml-2 rounded-xl border border-[var(--border)] px-3 py-1.5 text-sm"
+              onClick={() => setSourcePreview(null)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -26,12 +26,13 @@ public class ChatService {
     }
 
     public String chat(String conversationId, String message, String model, Double temperature, boolean regenerate) {
+        String chatModel = resolveChatModel(model);
         List<Message> promptMessages = conversationService.preparePromptMessages(
-                conversationId, message, regenerate, model, temperature);
+                conversationId, message, regenerate, chatModel, temperature);
 
         String answer = chatClient.prompt()
                 .messages(promptMessages)
-                .options(buildOptions(model, temperature))
+                .options(buildOptions(chatModel, temperature))
                 .call()
                 .content();
 
@@ -46,14 +47,29 @@ public class ChatService {
             Double temperature,
             boolean regenerate
     ) {
+        String chatModel = resolveChatModel(model);
         List<Message> promptMessages = conversationService.preparePromptMessages(
-                conversationId, message, regenerate, model, temperature);
+                conversationId, message, regenerate, chatModel, temperature);
 
+        return streamPreparedMessages(promptMessages, conversationId, chatModel, temperature);
+    }
+
+    /**
+     * Additive: stream a fully prepared prompt (used by RAG).
+     * Does not call preparePromptMessages — caller owns retrieval + PromptBuilder.
+     */
+    public Flux<String> streamPreparedMessages(
+            List<Message> messages,
+            String conversationId,
+            String model,
+            Double temperature
+    ) {
+        String chatModel = resolveChatModel(model);
         AtomicReference<StringBuilder> buffer = new AtomicReference<>(new StringBuilder());
 
         return chatClient.prompt()
-                .messages(promptMessages)
-                .options(buildOptions(model, temperature))
+                .messages(messages)
+                .options(buildOptions(chatModel, temperature))
                 .stream()
                 .content()
                 .timeout(Duration.ofMinutes(4))
@@ -71,6 +87,16 @@ public class ChatService {
                     return Flux.just(
                             "\n\n[Connection to the AI service was interrupted. Please try again.]");
                 });
+    }
+
+    private String resolveChatModel(String model) {
+        if (model == null || model.isBlank()) {
+            return model;
+        }
+        if (OllamaModelService.looksLikeEmbeddingModel(model)) {
+            return null;
+        }
+        return model;
     }
 
     private OllamaOptions buildOptions(String model, Double temperature) {

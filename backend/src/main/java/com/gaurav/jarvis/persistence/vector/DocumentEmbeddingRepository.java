@@ -162,6 +162,27 @@ public class DocumentEmbeddingRepository {
         return count != null ? count : 0L;
     }
 
+    public int deleteByDocumentId(String documentId) {
+        try {
+            return jdbc.update("DELETE FROM document_embedding WHERE document_id = ?", documentId);
+        } catch (Exception ex) {
+            throw new VectorStoreException("Failed to delete embeddings for document: " + documentId, ex);
+        }
+    }
+
+    public long countByDocumentId(String documentId) {
+        try {
+            Long count = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM document_embedding WHERE document_id = ?",
+                    Long.class,
+                    documentId
+            );
+            return count != null ? count : 0L;
+        } catch (Exception ex) {
+            throw new VectorStoreException("Failed to count embeddings for document: " + documentId, ex);
+        }
+    }
+
     /**
      * Cosine similarity search using pgvector {@code <=>} (cosine distance).
      * Similarity = 1 - distance. Optional minSimilarity filters in SQL.
@@ -172,7 +193,33 @@ public class DocumentEmbeddingRepository {
             double minSimilarity,
             String embeddingModel
     ) {
+        return searchSimilarInternal(queryEmbedding, topK, minSimilarity, embeddingModel, false);
+    }
+
+    /**
+     * Same as {@link #searchSimilar} but restricted to knowledge-base chunks
+     * ({@code metadata->>'knowledgeDocumentId' IS NOT NULL}).
+     */
+    public List<SimilarityHit> searchSimilarKnowledge(
+            float[] queryEmbedding,
+            int topK,
+            double minSimilarity,
+            String embeddingModel
+    ) {
+        return searchSimilarInternal(queryEmbedding, topK, minSimilarity, embeddingModel, true);
+    }
+
+    private List<SimilarityHit> searchSimilarInternal(
+            float[] queryEmbedding,
+            int topK,
+            double minSimilarity,
+            String embeddingModel,
+            boolean knowledgeOnly
+    ) {
         double maxDistance = 1.0 - minSimilarity;
+        String knowledgeFilter = knowledgeOnly
+                ? " AND metadata->>'knowledgeDocumentId' IS NOT NULL"
+                : "";
         String sql = """
                 SELECT id, document_id, chunk_id, content, embedding, metadata,
                        created_at, updated_at, embedding_model, embedding_dimensions, content_type,
@@ -180,6 +227,7 @@ public class DocumentEmbeddingRepository {
                 FROM document_embedding
                 WHERE embedding_model = ?
                   AND (embedding <=> ?::vector) <= ?
+                """ + knowledgeFilter + """
                 ORDER BY embedding <=> ?::vector
                 LIMIT ?
                 """;
@@ -200,7 +248,10 @@ public class DocumentEmbeddingRepository {
                 return new SimilarityHit(embedding, similarity);
             });
         } catch (Exception ex) {
-            throw new VectorStoreException("Similarity search failed", ex);
+            throw new VectorStoreException(
+                    knowledgeOnly ? "Knowledge similarity search failed" : "Similarity search failed",
+                    ex
+            );
         }
     }
 

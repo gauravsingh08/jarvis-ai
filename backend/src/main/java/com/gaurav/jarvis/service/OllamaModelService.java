@@ -43,6 +43,15 @@ public class OllamaModelService {
     }
 
     /**
+     * Chat-capable models only — excludes embedding models that Ollama rejects on /api/chat.
+     */
+    public List<String> listChatModels() {
+        return listInstalledModels().stream()
+                .filter(name -> !looksLikeEmbeddingModel(name))
+                .toList();
+    }
+
+    /**
      * Returns installed models that look like embedding models (name heuristics).
      * Chat models like llama3.2 are excluded so the playground stays usable.
      */
@@ -53,6 +62,9 @@ public class OllamaModelService {
     }
 
     static boolean looksLikeEmbeddingModel(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
         String lower = name.toLowerCase();
         return lower.contains("embed")
                 || lower.contains("nomic")

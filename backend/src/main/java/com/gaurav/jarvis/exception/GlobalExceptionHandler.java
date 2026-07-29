@@ -28,9 +28,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
-    @ExceptionHandler({ConversationNotFoundException.class, VectorNotFoundException.class})
+    @ExceptionHandler({ConversationNotFoundException.class, VectorNotFoundException.class,
+            KnowledgeDocumentNotFoundException.class})
     public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler({
+            UnsupportedDocumentException.class,
+            DocumentTooLargeException.class,
+            CorruptDocumentException.class,
+            KnowledgeException.class
+    })
+    public ResponseEntity<Map<String, String>> handleKnowledge(RuntimeException ex) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        if (ex instanceof UnsupportedDocumentException) {
+            status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+        } else if (ex instanceof DocumentTooLargeException) {
+            status = HttpStatus.PAYLOAD_TOO_LARGE;
+        } else if (ex instanceof KnowledgeException) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        return ResponseEntity.status(status).body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(EmbeddingException.class)
@@ -39,34 +58,34 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(VectorStoreException.class)
-    public ResponseEntity<Map<String, String>> handleVectorStore(VectorStoreException ex) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<?> handleVectorStore(VectorStoreException ex, HttpServletRequest request) {
+        return streamAwareError(request, ex.getMessage(), VECTOR_DB_UNAVAILABLE_MESSAGE);
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<?> handleDatabase(DataAccessException ex, HttpServletRequest request) {
         String uri = request.getRequestURI();
-        String message = uri != null && uri.startsWith("/api/vector")
+        String message = uri != null && (uri.startsWith("/api/vector") || uri.startsWith("/api/rag") || uri.startsWith("/api/knowledge"))
                 ? VECTOR_DB_UNAVAILABLE_MESSAGE
                 : DB_UNAVAILABLE_MESSAGE;
-        if (uri != null && uri.endsWith("/stream")) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .contentType(MediaType.TEXT_PLAIN)
-                    .body("\n\n[" + message + "]");
-        }
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", message));
+        return streamAwareError(request, message, message);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGeneral(Exception ex, HttpServletRequest request) {
-        if (request.getRequestURI().endsWith("/stream")) {
+        String detail = ex.getMessage() != null ? ex.getMessage() : AI_UNAVAILABLE_MESSAGE;
+        return streamAwareError(request, detail, AI_UNAVAILABLE_MESSAGE);
+    }
+
+    private ResponseEntity<?> streamAwareError(HttpServletRequest request, String detail, String fallbackJson) {
+        String uri = request.getRequestURI() != null ? request.getRequestURI() : "";
+        boolean stream = uri.endsWith("/stream") || uri.contains("/rag/");
+        if (stream) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.TEXT_PLAIN)
-                    .body("\n\n[" + AI_UNAVAILABLE_MESSAGE + "]");
+                    .body("\n\n[" + detail + "]");
         }
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", AI_UNAVAILABLE_MESSAGE));
+                .body(Map.of("error", fallbackJson != null ? fallbackJson : detail));
     }
 }

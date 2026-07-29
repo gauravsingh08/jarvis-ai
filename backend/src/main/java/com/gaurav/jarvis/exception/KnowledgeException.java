@@ -1,0 +1,15 @@
+package com.gaurav.jarvis.exception;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+@ResponseStatus(HttpStatus.BAD_REQUEST)
+public class KnowledgeException extends RuntimeException {
+    public KnowledgeException(String message) {
+        super(message);
+    }
+
+    public KnowledgeException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}

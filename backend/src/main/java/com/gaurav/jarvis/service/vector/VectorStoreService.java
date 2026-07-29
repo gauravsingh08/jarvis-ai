@@ -161,6 +161,69 @@ public class VectorStoreService {
         return repository.count();
     }
 
+    public void deleteByDocumentId(String documentId) {
+        repository.deleteByDocumentId(documentId);
+    }
+
+    public long countByDocumentId(String documentId) {
+        return repository.countByDocumentId(documentId);
+    }
+
+    /**
+     * Semantic search restricted to knowledge-base chunks (metadata has knowledgeDocumentId).
+     */
+    public VectorSearchResponse searchKnowledge(VectorSearchRequest request) {
+        long totalStart = System.nanoTime();
+
+        int topK = request.getTopK() != null && request.getTopK() > 0
+                ? request.getTopK()
+                : properties.getDefaultTopK();
+        double minSimilarity = request.getMinSimilarity() != null
+                ? request.getMinSimilarity()
+                : properties.getDefaultMinSimilarity();
+        if (minSimilarity < 0 || minSimilarity > 1) {
+            throw new VectorStoreException("minSimilarity must be between 0 and 1");
+        }
+
+        String model = embeddingService.resolveEmbeddingModel(request.getEmbeddingModel());
+
+        long embedStart = System.nanoTime();
+        float[] queryVector = embeddingService.embedToVector(request.getText(), model);
+        long embeddingTimeMs = (System.nanoTime() - embedStart) / 1_000_000L;
+        validateDimensions(queryVector);
+
+        long searchStart = System.nanoTime();
+        List<DocumentEmbeddingRepository.SimilarityHit> hits =
+                repository.searchSimilarKnowledge(queryVector, topK, minSimilarity, model);
+        long databaseSearchTimeMs = (System.nanoTime() - searchStart) / 1_000_000L;
+        long totalRequestTimeMs = (System.nanoTime() - totalStart) / 1_000_000L;
+
+        List<VectorSearchResponse.Hit> results = hits.stream()
+                .map(hit -> new VectorSearchResponse.Hit(
+                        String.valueOf(hit.embedding().getId()),
+                        hit.embedding().getDocumentId(),
+                        hit.embedding().getChunkId(),
+                        hit.embedding().getContent(),
+                        hit.similarity(),
+                        CosineSimilarity.toPercent(hit.similarity()),
+                        hit.embedding().getMetadata() != null ? hit.embedding().getMetadata() : Map.of(),
+                        hit.embedding().getEmbeddingModel()
+                ))
+                .toList();
+
+        return new VectorSearchResponse(
+                request.getText(),
+                model,
+                topK,
+                minSimilarity,
+                results.size(),
+                embeddingTimeMs,
+                databaseSearchTimeMs,
+                totalRequestTimeMs,
+                results
+        );
+    }
+
     private void validateDimensions(float[] vector) {
         if (vector.length != properties.getDimensions()) {
             throw new VectorStoreException(

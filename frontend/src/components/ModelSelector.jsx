@@ -26,6 +26,14 @@ export default function ModelSelector({ selectedModel, onChange, disabled }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // If a restored conversation still has an embedding model selected, snap back to a chat model.
+  useEffect(() => {
+    if (models.length === 0) return;
+    if (!selectedModel || !models.includes(selectedModel)) {
+      onChange(models[0]);
+    }
+  }, [models, selectedModel, onChange]);
+
   if (error) {
     return (
       <span className="text-xs text-[var(--text-muted)]">Models unavailable</span>
@@ -36,7 +44,7 @@ export default function ModelSelector({ selectedModel, onChange, disabled }) {
     <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
       <span className="hidden sm:inline">Model</span>
       <select
-        value={selectedModel}
+        value={models.includes(selectedModel) ? selectedModel : models[0] || ''}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled || models.length === 0}
         className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] outline-none transition-colors hover:border-[var(--accent)] focus:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"

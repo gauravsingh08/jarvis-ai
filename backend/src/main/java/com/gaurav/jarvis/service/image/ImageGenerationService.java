@@ -88,13 +88,12 @@ public class ImageGenerationService {
         return properties.isRequireProvider() ? comfyUiClient : placeholderClient;
     }
 
-    @Transactional
     public GeneratedImageDto generate(ImageGenerateRequest request) {
         if (request.getPrompt() == null || request.getPrompt().isBlank()) {
             throw new ImageGenerationException("prompt must not be blank");
         }
         applyTemplate(request);
-        ImageModelRequest modelRequest = toModelRequest(request);
+        ImageModelRequest modelRequest = toModelRequest(request, 1.0);
         long start = System.currentTimeMillis();
         ImageModelClient client = resolveClient();
         ImageModelResult result;
@@ -113,7 +112,6 @@ public class ImageGenerationService {
         return persist("GENERATE", modelRequest, result, System.currentTimeMillis() - start);
     }
 
-    @Transactional
     public GeneratedImageDto edit(MultipartFile image, ImageEditRequest request) {
         if (image == null || image.isEmpty()) {
             throw new ImageGenerationException("image is required for editing");
@@ -134,7 +132,8 @@ public class ImageGenerationService {
         shell.setWidth(properties.getDefaultWidth());
         shell.setHeight(properties.getDefaultHeight());
 
-        ImageModelRequest modelRequest = toModelRequest(shell);
+        double denoise = request.getDenoise() != null ? request.getDenoise() : 0.55;
+        ImageModelRequest modelRequest = toModelRequest(shell, denoise);
         long start = System.currentTimeMillis();
         ImageModelClient client = resolveClient();
         try {
@@ -196,7 +195,7 @@ public class ImageGenerationService {
         if (properties.isRequireProvider()) {
             throw new ImageGenerationException(
                     "ComfyUI is not reachable at " + properties.getComfyui().getBaseUrl()
-                            + ". Start ComfyUI with FLUX Schnell checkpoint '"
+                            + ". Start ComfyUI with checkpoint '"
                             + properties.getComfyui().getCheckpoint()
                             + "' (models/checkpoints/), then retry. See docs/phase9-multimodal.md");
         }
@@ -229,7 +228,7 @@ public class ImageGenerationService {
         }
     }
 
-    private ImageModelRequest toModelRequest(ImageGenerateRequest request) {
+    private ImageModelRequest toModelRequest(ImageGenerateRequest request, double denoise) {
         int width = request.getWidth() != null ? request.getWidth() : properties.getDefaultWidth();
         int height = request.getHeight() != null ? request.getHeight() : properties.getDefaultHeight();
         int steps = request.getSteps() != null ? request.getSteps() : properties.getDefaultSteps();
@@ -238,15 +237,17 @@ public class ImageGenerationService {
         String model = request.getModel() != null && !request.getModel().isBlank()
                 ? request.getModel()
                 : properties.getDefaultModel();
+        double d = Math.max(0.05, Math.min(1.0, denoise));
         return new ImageModelRequest(
                 request.getPrompt().trim(),
                 request.getNegativePrompt(),
                 model,
                 clamp(width, 256, 2048),
                 clamp(height, 256, 2048),
-                clamp(steps, 1, 50),
+                clamp(steps, 1, 100),
                 cfg,
-                seed
+                seed,
+                d
         );
     }
 
@@ -269,7 +270,10 @@ public class ImageGenerationService {
             developer.put("seed", request.seed());
             developer.put("steps", request.steps());
             developer.put("cfgScale", request.cfgScale());
+            developer.put("denoise", request.denoise());
             developer.put("provider", result.provider());
+            developer.put("requestTimeMs", elapsedMs);
+            developer.put("requestTimeSec", Math.round(elapsedMs / 10.0) / 100.0);
             developer.putAll(result.meta());
             putMemory(developer);
 

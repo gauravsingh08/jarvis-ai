@@ -12,7 +12,8 @@ spring:
       location: ${JARVIS_UPLOAD_TMP:D:/Projects/gaurav/ai/jarvis/data/tmp/uploads}
   mvc:
     async:
-      request-timeout: 300000
+      # Image Studio CPU generations can take many minutes
+      request-timeout: 2100000
   devtools:
     restart:
       enabled: true
@@ -91,15 +92,16 @@ jarvis:
     max-file-size-mb: 15
     allowed-extensions: png,jpg,jpeg,webp
   image:
-    # ComfyUI required for real FLUX generate/edit — do not silently paint placeholders
+    # ComfyUI required for real generate/edit — do not silently paint placeholders
     provider: ${JARVIS_IMAGE_PROVIDER:comfyui}
     require-provider: true
     storage-path: ${JARVIS_IMAGE_PATH:D:/Projects/gaurav/ai/jarvis/data/images}
-    default-model: FLUX.1-schnell
-    default-width: 1024
-    default-height: 1024
-    default-steps: 4
-    default-cfg-scale: 1.0
+    # CPU-friendly defaults (SD 1.5). On CUDA GPU you can raise size and switch checkpoint to FLUX.
+    default-model: SD-1.5
+    default-width: 512
+    default-height: 512
+    default-steps: 20
+    default-cfg-scale: 7.0
     max-history: 100
     comfyui:
       base-url: ${COMFYUI_BASE_URL:http://127.0.0.1:8188}
@@ -108,5 +110,6 @@ jarvis:
       checkpoint: v1-5-pruned-emaonly.safetensors
       # On GPU systems prefer FLUX: flux1-schnell-fp8.safetensors
       # FLUX fp8 (~16GB) typically needs CUDA; CPU installs should use SD1.5 above.
-      timeout-seconds: 180
-      poll-interval-ms: 750
+      # Allow long CPU runs (user accepts multi-minute generations)
+      timeout-seconds: 1800
+      poll-interval-ms: 1500

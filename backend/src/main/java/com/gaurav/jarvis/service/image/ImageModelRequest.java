@@ -8,6 +8,8 @@ public record ImageModelRequest(
         int height,
         int steps,
         double cfgScale,
-        long seed
+        long seed,
+        /** 1.0 = text-to-image; ~0.4-0.75 typical for image-to-image. */
+        double denoise
 ) {
 }

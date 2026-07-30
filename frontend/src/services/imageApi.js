@@ -1,7 +1,11 @@
 import { BASE_URL } from './chatApi';
 import axios from 'axios';
 
-const api = axios.create({ baseURL: BASE_URL });
+// Image Studio CPU runs can take many minutes
+const api = axios.create({
+  baseURL: BASE_URL,
+  timeout: 35 * 60 * 1000,
+});
 
 export async function fetchImageStatus() {
   const { data } = await api.get('/api/images/status');
@@ -44,4 +48,13 @@ export function generatedImageUrl(pathOrId) {
   if (pathOrId.startsWith('http')) return pathOrId;
   if (pathOrId.startsWith('/')) return `${BASE_URL}${pathOrId}`;
   return `${BASE_URL}/api/images/${pathOrId}`;
+}
+
+export function formatDuration(ms) {
+  if (ms == null || Number.isNaN(ms)) return '—';
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  if (m <= 0) return `${s}s (${ms} ms)`;
+  return `${m}m ${s}s (${ms} ms)`;
 }

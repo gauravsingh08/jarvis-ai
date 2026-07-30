@@ -17,6 +17,7 @@ From the project root `D:\Projects\gaurav\ai\jarvis`, **double-click**:
 | `start-jarvis.cmd` | Starts **backend + frontend** (two windows) |
 | `start-backend.cmd` | Backend only (`http://localhost:8080`) |
 | `start-frontend.cmd` | Frontend only (`http://localhost:5173`) |
+| `start-comfyui.cmd` | ComfyUI for Image Studio (`http://127.0.0.1:8188`) |
 | `stop-jarvis.cmd` | Stops backend + frontend |
 
 Make sure these are already running (usually as Windows services/apps):

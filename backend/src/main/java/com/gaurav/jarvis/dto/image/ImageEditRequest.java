@@ -9,6 +9,8 @@ public class ImageEditRequest {
     private Long seed;
     /** Optional preset: remove-background, cartoon, improve-quality, replace-background, change-colors */
     private String editPreset;
+    /** Img2img strength 0.05-1.0 (higher = more change). Default applied in service when null. */
+    private Double denoise;
 
     public String getPrompt() {
         return prompt;
@@ -64,5 +66,13 @@ public class ImageEditRequest {
 
     public void setEditPreset(String editPreset) {
         this.editPreset = editPreset;
+    }
+
+    public Double getDenoise() {
+        return denoise;
+    }
+
+    public void setDenoise(Double denoise) {
+        this.denoise = denoise;
     }
 }

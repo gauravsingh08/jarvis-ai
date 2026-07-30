@@ -181,6 +181,7 @@ public class ComfyUiImageModelClient implements ImageModelClient {
             meta.put("height", request.height());
             meta.put("steps", request.steps());
             meta.put("cfgScale", request.cfgScale());
+            meta.put("denoise", request.denoise());
             meta.put("seed", request.seed());
             return new ImageModelResult(viewRes.body(), "image/png", providerId(), meta);
         } catch (ImageGenerationException e) {
@@ -280,7 +281,7 @@ public class ComfyUiImageModelClient implements ImageModelClient {
             i3.put("cfg", request.cfgScale());
             i3.put("sampler_name", "euler");
             i3.put("scheduler", "normal");
-            i3.put("denoise", 0.55);
+            i3.put("denoise", request.denoise() > 0 ? request.denoise() : 0.55);
             i3.putArray("model").add("4").add(0);
             i3.putArray("positive").add("6").add(0);
             i3.putArray("negative").add("7").add(0);

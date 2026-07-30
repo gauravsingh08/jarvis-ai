@@ -8,6 +8,7 @@ import {
   fetchImageHistory,
   fetchImageStatus,
   fetchPromptTemplates,
+  formatDuration,
   generateImage,
   generatedImageUrl,
 } from '../services/imageApi';
@@ -27,11 +28,12 @@ function DevRows({ developer }) {
     ['Model', developer.model],
     ['Provider', developer.provider],
     ['Prompt', developer.prompt],
-    ['Generation time', developer.generationTimeMs != null ? `${developer.generationTimeMs} ms` : null],
+    ['API request time', developer.generationTimeMs != null ? formatDuration(developer.generationTimeMs) : null],
     ['Dimensions', developer.width && developer.height ? `${developer.width}×${developer.height}` : null],
     ['Seed', developer.seed],
     ['Steps', developer.steps],
     ['CFG', developer.cfgScale],
+    ['Denoise', developer.denoise],
     ['Heap used', developer.heapUsedMb != null ? `${developer.heapUsedMb} MB` : null],
     ['Heap max', developer.heapMaxMb != null && developer.heapMaxMb >= 0 ? `${developer.heapMaxMb} MB` : null],
   ];
@@ -51,23 +53,26 @@ function DevRows({ developer }) {
 
 export default function ImageStudioPage() {
   const { theme, toggleTheme } = useTheme();
-  const [tab, setTab] = useState('generate');
+  const [tab, setTab] = useState('edit');
   const [status, setStatus] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [lastRequestMs, setLastRequestMs] = useState(null);
 
   const [prompt, setPrompt] = useState('');
-  const [negativePrompt, setNegativePrompt] = useState('');
+  const [negativePrompt, setNegativePrompt] = useState('blurry, low quality, deformed, watermark');
   const [templateId, setTemplateId] = useState('');
-  const [width, setWidth] = useState(1024);
-  const [height, setHeight] = useState(1024);
-  const [steps, setSteps] = useState(4);
-  const [cfgScale, setCfgScale] = useState(1);
+  const [width, setWidth] = useState(512);
+  const [height, setHeight] = useState(512);
+  const [steps, setSteps] = useState(20);
+  const [cfgScale, setCfgScale] = useState(7);
   const [seed, setSeed] = useState('');
-  const [model, setModel] = useState('FLUX.1-schnell');
+  const [model, setModel] = useState('SD-1.5');
+  const [denoise, setDenoise] = useState(0.55);
 
   const [editFile, setEditFile] = useState(null);
   const [editPreview, setEditPreview] = useState('');
@@ -105,6 +110,14 @@ export default function ImageStudioPage() {
     return () => URL.revokeObjectURL(url);
   }, [editFile]);
 
+  useEffect(() => {
+    if (!busy) return undefined;
+    const started = Date.now();
+    setElapsedMs(0);
+    const id = setInterval(() => setElapsedMs(Date.now() - started), 250);
+    return () => clearInterval(id);
+  }, [busy]);
+
   const applyTemplate = (id) => {
     setTemplateId(id);
     const t = templates.find((x) => x.id === id);
@@ -120,6 +133,8 @@ export default function ImageStudioPage() {
   const handleGenerate = async () => {
     setBusy(true);
     setError('');
+    setLastRequestMs(null);
+    const t0 = Date.now();
     try {
       const result = await generateImage({
         prompt,
@@ -132,9 +147,11 @@ export default function ImageStudioPage() {
         seed: seed === '' ? null : Number(seed),
         templateId: templateId || null,
       });
+      setLastRequestMs(result.generationTimeMs ?? Date.now() - t0);
       setSelected(result);
       await refresh();
     } catch (err) {
+      setLastRequestMs(Date.now() - t0);
       setError(err.response?.data?.error || err.message || 'Generation failed');
     } finally {
       setBusy(false);
@@ -148,6 +165,8 @@ export default function ImageStudioPage() {
     }
     setBusy(true);
     setError('');
+    setLastRequestMs(null);
+    const t0 = Date.now();
     try {
       const result = await editImage(editFile, {
         prompt: editPrompt,
@@ -157,10 +176,13 @@ export default function ImageStudioPage() {
         cfgScale: Number(cfgScale),
         seed: seed === '' ? null : Number(seed),
         editPreset: editPreset || null,
+        denoise: Number(denoise),
       });
+      setLastRequestMs(result.generationTimeMs ?? Date.now() - t0);
       setSelected(result);
       await refresh();
     } catch (err) {
+      setLastRequestMs(Date.now() - t0);
       setError(err.response?.data?.error || err.message || 'Edit failed');
     } finally {
       setBusy(false);
@@ -175,6 +197,7 @@ export default function ImageStudioPage() {
 
   const comfyReady = Boolean(status?.comfyuiAvailable);
   const studioReady = comfyReady || status?.ready === true;
+  const shownRequestMs = busy ? elapsedMs : (lastRequestMs ?? selected?.generationTimeMs ?? null);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -183,7 +206,7 @@ export default function ImageStudioPage() {
           <div>
             <p className="text-sm font-semibold tracking-wide">JARVIS Image Studio</p>
             <p className="text-xs text-[var(--text-muted)]">
-              Local text-to-image & edits · provider {status?.activeProvider || '…'}
+              Local text-to-image & image-to-image · provider {status?.activeProvider || '…'}
               {comfyReady ? ' (ComfyUI online)' : ' (ComfyUI offline)'}
             </p>
           </div>
@@ -203,11 +226,10 @@ export default function ImageStudioPage() {
                 || 'Start ComfyUI on port 8188 with a diffusion checkpoint. Placeholder painting is disabled.'}
             </p>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-black/30 p-2 text-xs text-amber-50">{`# From the jarvis repo:
-.\\scripts\\start-comfyui.ps1
+.\\start-comfyui.cmd
 
-# Checkpoint (CPU-friendly SD1.5 default in application.yml):
-#   ComfyUI\\models\\checkpoints\\${status?.checkpoint || 'v1-5-pruned-emaonly.safetensors'}
-# On a CUDA GPU you can switch to flux1-schnell-fp8.safetensors
+# Checkpoint (CPU default):
+#   D:\\ProgramsOrToolsMemory\\ComfyUI\\models\\checkpoints\\${status?.checkpoint || 'v1-5-pruned-emaonly.safetensors'}
 
 # Docs: docs/phase9-multimodal.md`}</pre>
             <button
@@ -231,7 +253,7 @@ export default function ImageStudioPage() {
                   tab === id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]'
                 }`}
               >
-                {id === 'generate' ? 'Text → Image' : 'Image Edit'}
+                {id === 'generate' ? 'Text → Image' : 'Image → Image'}
               </button>
             ))}
           </div>
@@ -275,7 +297,7 @@ export default function ImageStudioPage() {
                 {editPreview ? (
                   <img src={editPreview} alt="" className="mx-auto max-h-48 rounded-lg object-contain" />
                 ) : (
-                  <p className="text-sm text-[var(--text-muted)]">Upload an image to edit</p>
+                  <p className="text-sm text-[var(--text-muted)]">Upload an image for image-to-image</p>
                 )}
                 <input
                   type="file"
@@ -305,6 +327,19 @@ export default function ImageStudioPage() {
                   className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 py-2 text-sm text-[var(--text)]"
                 />
               </label>
+              <label className="block text-xs text-[var(--text-muted)]">
+                Denoise (image-to-image strength): {denoise}
+                <input
+                  type="range"
+                  min="0.2"
+                  max="0.9"
+                  step="0.05"
+                  value={denoise}
+                  onChange={(e) => setDenoise(Number(e.target.value))}
+                  className="mt-2 w-full"
+                />
+                <span className="text-[10px] text-[var(--text-muted)]">Lower keeps the source; higher changes more</span>
+              </label>
             </>
           )}
 
@@ -327,13 +362,31 @@ export default function ImageStudioPage() {
             <Field label="Model" value={model} onChange={setModel} />
           </div>
 
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">API request time</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">
+              {shownRequestMs == null ? '—' : formatDuration(shownRequestMs)}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              {busy
+                ? 'Running locally via ComfyUI — CPU can take several minutes.'
+                : 'Elapsed time for the last generate/edit API call.'}
+            </p>
+          </div>
+
           <button
             type="button"
             disabled={busy || !studioReady}
             onClick={tab === 'generate' ? handleGenerate : handleEdit}
             className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {busy ? 'Working…' : !studioReady ? 'ComfyUI required' : tab === 'generate' ? 'Generate image' : 'Apply edit'}
+            {busy
+              ? `Working… ${formatDuration(elapsedMs)}`
+              : !studioReady
+                ? 'ComfyUI required'
+                : tab === 'generate'
+                  ? 'Generate image'
+                  : 'Apply image-to-image'}
           </button>
 
           {error && (
@@ -353,6 +406,9 @@ export default function ImageStudioPage() {
               />
               <div className="border-t border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
                 {selected.mode} · {selected.provider} · {selected.width}×{selected.height} · seed {selected.seed}
+                {selected.generationTimeMs != null && (
+                  <> · API {formatDuration(selected.generationTimeMs)}</>
+                )}
               </div>
             </div>
           )}
@@ -370,7 +426,10 @@ export default function ImageStudioPage() {
                     />
                   </button>
                   <div className="flex items-center justify-between gap-1 px-2 py-1.5">
-                    <p className="truncate text-[10px] text-[var(--text-muted)]">{item.mode}</p>
+                    <p className="truncate text-[10px] text-[var(--text-muted)]">
+                      {item.mode}
+                      {item.generationTimeMs != null ? ` · ${formatDuration(item.generationTimeMs)}` : ''}
+                    </p>
                     <button
                       type="button"
                       onClick={() => handleDelete(item.id)}

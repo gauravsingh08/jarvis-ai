@@ -64,7 +64,8 @@ public class ImageGenerationController {
             @RequestPart(value = "steps", required = false) String steps,
             @RequestPart(value = "cfgScale", required = false) String cfgScale,
             @RequestPart(value = "seed", required = false) String seed,
-            @RequestPart(value = "editPreset", required = false) String editPreset
+            @RequestPart(value = "editPreset", required = false) String editPreset,
+            @RequestPart(value = "denoise", required = false) String denoise
     ) {
         ImageEditRequest request = new ImageEditRequest();
         request.setPrompt(prompt);
@@ -79,6 +80,9 @@ public class ImageGenerationController {
         }
         if (seed != null && !seed.isBlank()) {
             request.setSeed(Long.parseLong(seed));
+        }
+        if (denoise != null && !denoise.isBlank()) {
+            request.setDenoise(Double.parseDouble(denoise));
         }
         return imageGenerationService.edit(image, request);
     }

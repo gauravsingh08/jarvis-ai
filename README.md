@@ -8,40 +8,33 @@ A local ChatGPT-like app: **React** → **Spring Boot** → **Ollama** → **Lla
 - Node.js 18+
 - Ollama with `llama3.2` model
 
-## Setup
+## Quick start (after reboot)
 
-### 1. Pull the Ollama model (required before first chat)
+From the project root `D:\Projects\gaurav\ai\jarvis`, **double-click**:
+
+| File | What it does |
+|------|----------------|
+| `start-jarvis.cmd` | Starts **backend + frontend** (two windows) |
+| `start-backend.cmd` | Backend only (`http://localhost:8080`) |
+| `start-frontend.cmd` | Frontend only (`http://localhost:5173`) |
+| `stop-jarvis.cmd` | Stops backend + frontend |
+
+Make sure these are already running (usually as Windows services/apps):
+
+- **Ollama** (chat / vision) — port `11434`
+- **MySQL** (chat history) — port `3306`
+- **PostgreSQL** (knowledge / RAG) — port `5432`
+
+Image Studio also needs ComfyUI: `scripts\start-comfyui.ps1`.
+
+### Manual setup (first time)
 
 ```powershell
 ollama pull llama3.2
+ollama pull nomic-embed-text
 ```
 
-Ollama runs as a Windows service after install. Verify:
-
-```powershell
-curl http://localhost:11434/api/tags
-```
-
-> **Note:** The backend does not auto-pull models on startup (to avoid long boot delays). Pull the model manually first.
-
-### 2. Start the backend
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-API runs at `http://localhost:8080`.
-
-### 3. Start the frontend
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-UI runs at `http://localhost:5173`.
+> The backend does not auto-pull models on startup.
 
 ## API
 

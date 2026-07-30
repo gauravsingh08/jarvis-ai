@@ -1,9 +1,11 @@
 package com.gaurav.jarvis;
 
 import com.gaurav.jarvis.config.EmbeddingProperties;
+import com.gaurav.jarvis.config.ImageGenerationProperties;
 import com.gaurav.jarvis.config.KnowledgeProperties;
 import com.gaurav.jarvis.config.MemoryProperties;
 import com.gaurav.jarvis.config.VectorProperties;
+import com.gaurav.jarvis.config.VisionProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -13,7 +15,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
         MemoryProperties.class,
         EmbeddingProperties.class,
         VectorProperties.class,
-        KnowledgeProperties.class
+        KnowledgeProperties.class,
+        VisionProperties.class,
+        ImageGenerationProperties.class
 })
 public class JarvisApplication {
 

@@ -43,12 +43,33 @@ public class OllamaModelService {
     }
 
     /**
-     * Chat-capable models only — excludes embedding models that Ollama rejects on /api/chat.
+     * Chat-capable text models only — excludes embedding and vision models.
+     * Vision models belong on /api/vision; selecting them in Chat hangs Ollama and breaks streaming.
      */
     public List<String> listChatModels() {
         return listInstalledModels().stream()
                 .filter(name -> !looksLikeEmbeddingModel(name))
+                .filter(name -> !looksLikeVisionModel(name))
                 .toList();
+    }
+
+    /** True if an installed model matches the requested name (with or without :tag). */
+    public boolean isModelInstalled(String model) {
+        if (model == null || model.isBlank()) {
+            return false;
+        }
+        String want = stripLatest(model.trim().toLowerCase());
+        return listInstalledModels().stream()
+                .map(OllamaModelService::stripLatest)
+                .map(String::toLowerCase)
+                .anyMatch(name -> name.equals(want) || name.startsWith(want + ":") || want.startsWith(name + ":"));
+    }
+
+    private static String stripLatest(String name) {
+        if (name == null) {
+            return "";
+        }
+        return name.endsWith(":latest") ? name.substring(0, name.length() - ":latest".length()) : name;
     }
 
     /**
@@ -72,6 +93,19 @@ public class OllamaModelService {
                 || lower.contains("bge")
                 || lower.contains("e5")
                 || lower.contains("mxbai");
+    }
+
+    static boolean looksLikeVisionModel(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        String lower = name.toLowerCase();
+        return lower.contains("vl")
+                || lower.contains("vision")
+                || lower.contains("llava")
+                || lower.contains("bakllava")
+                || lower.contains("moondream")
+                || lower.contains("minicpm-v");
     }
 
     /** Shape of Ollama's GET /api/tags response — an internal integration detail, not our own API contract. */

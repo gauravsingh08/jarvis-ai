@@ -38,7 +38,9 @@ public class GlobalExceptionHandler {
             UnsupportedDocumentException.class,
             DocumentTooLargeException.class,
             CorruptDocumentException.class,
-            KnowledgeException.class
+            KnowledgeException.class,
+            VisionException.class,
+            ImageGenerationException.class
     })
     public ResponseEntity<Map<String, String>> handleKnowledge(RuntimeException ex) {
         HttpStatus status = HttpStatus.BAD_REQUEST;
@@ -48,6 +50,11 @@ public class GlobalExceptionHandler {
             status = HttpStatus.PAYLOAD_TOO_LARGE;
         } else if (ex instanceof KnowledgeException) {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
+        } else if (ex instanceof VisionException || ex instanceof ImageGenerationException) {
+            status = HttpStatus.BAD_REQUEST;
+            if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("not found")) {
+                status = HttpStatus.NOT_FOUND;
+            }
         }
         return ResponseEntity.status(status).body(Map.of("error", ex.getMessage()));
     }
@@ -79,7 +86,7 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<?> streamAwareError(HttpServletRequest request, String detail, String fallbackJson) {
         String uri = request.getRequestURI() != null ? request.getRequestURI() : "";
-        boolean stream = uri.endsWith("/stream") || uri.contains("/rag/");
+        boolean stream = uri.endsWith("/stream") || uri.contains("/rag/") || uri.contains("/vision/");
         if (stream) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.TEXT_PLAIN)

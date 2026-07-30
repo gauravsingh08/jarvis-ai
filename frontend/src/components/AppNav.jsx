@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 const links = [
   { to: '/', label: 'Chat' },
   { to: '/knowledge', label: 'Knowledge' },
+  { to: '/vision', label: 'Vision' },
+  { to: '/image-studio', label: 'Image Studio' },
   { to: '/embeddings', label: 'Embeddings' },
   { to: '/semantic-search', label: 'Semantic Search' },
 ];

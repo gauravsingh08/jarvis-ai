@@ -29,8 +29,11 @@ export default function DeveloperPanel({ meta }) {
       {open && (
         <div className="mt-2 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
           <div>
-            <Row label="Embedding model" value={debug.embeddingModel} />
+            <Row label="Model" value={debug.model || debug.embeddingModel} />
             <Row label="Top K" value={debug.topK} />
+            <Row label="Image count" value={debug.imageCount} />
+            <Row label="OCR enabled" value={debug.ocrEnabled != null ? String(debug.ocrEnabled) : null} />
+            <Row label="OCR time" value={debug.ocrTimeMs != null ? `${debug.ocrTimeMs} ms` : null} />
             <Row label="Embedding time" value={debug.embeddingTimeMs != null ? `${debug.embeddingTimeMs} ms` : null} />
             <Row label="Retrieval time" value={debug.retrievalTimeMs != null ? `${debug.retrievalTimeMs} ms` : null} />
             <Row label="LLM time" value={debug.llmTimeMs != null ? `${debug.llmTimeMs} ms` : null} />
@@ -38,6 +41,24 @@ export default function DeveloperPanel({ meta }) {
             <Row label="Prompt tokens (est.)" value={debug.promptTokensEstimate} />
             <Row label="LLM tokens (est.)" value={debug.llmTokensEstimate} />
           </div>
+
+          {debug.prompt && (
+            <div>
+              <p className="mb-1 text-[11px] font-semibold uppercase text-[var(--text-muted)]">Prompt</p>
+              <pre className="max-h-40 overflow-auto rounded-lg bg-[var(--bg)] p-2 text-[11px] whitespace-pre-wrap text-[var(--text)]">
+                {debug.prompt}
+              </pre>
+            </div>
+          )}
+
+          {debug.ocr?.text && (
+            <div>
+              <p className="mb-1 text-[11px] font-semibold uppercase text-[var(--text-muted)]">OCR</p>
+              <pre className="max-h-32 overflow-auto rounded-lg bg-[var(--bg)] p-2 text-[11px] whitespace-pre-wrap text-[var(--text)]">
+                {debug.ocr.text}
+              </pre>
+            </div>
+          )}
 
           {debug.timeline && (
             <div>

@@ -93,7 +93,10 @@ public class ChatService {
         if (model == null || model.isBlank()) {
             return model;
         }
-        if (OllamaModelService.looksLikeEmbeddingModel(model)) {
+        // Embedding / vision models must not be used on the text chat path —
+        // null lets Spring AI fall back to spring.ai.ollama.chat.options.model (llama3.2).
+        if (OllamaModelService.looksLikeEmbeddingModel(model)
+                || OllamaModelService.looksLikeVisionModel(model)) {
             return null;
         }
         return model;
@@ -107,6 +110,8 @@ public class ChatService {
         if (temperature != null) {
             builder.temperature(temperature);
         }
+        // Keep requests within RAM on typical local machines (override huge model defaults).
+        builder.numCtx(4096);
         return builder.build();
     }
 }

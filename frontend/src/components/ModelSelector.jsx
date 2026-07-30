@@ -13,7 +13,8 @@ export default function ModelSelector({ selectedModel, onChange, disabled }) {
         if (cancelled) return;
         setModels(list);
         if (list.length > 0 && !list.includes(selectedModel)) {
-          onChange(list[0]);
+          const preferred = list.find((m) => m.toLowerCase().includes('llama3.2')) || list[0];
+          onChange(preferred);
         }
       })
       .catch(() => {

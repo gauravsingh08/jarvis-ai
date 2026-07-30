@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react';
-import AppNav from '../components/AppNav';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import { fetchEmbeddingModels } from '../services/embeddingApi';
 import { getVectorStats, searchVectors } from '../services/vectorApi';
 
@@ -22,7 +19,6 @@ function similarityBarColor(percent) {
 }
 
 export default function SemanticSearchPage() {
-  const { theme, toggleTheme } = useTheme();
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
   const [text, setText] = useState('Spring Boot');
@@ -69,21 +65,8 @@ export default function SemanticSearchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">JARVIS</p>
-            <h1 className="text-lg font-semibold">Semantic Search</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <AppNav />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+    <div className="h-full overflow-auto bg-[var(--bg)] text-[var(--text)]">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <p className="text-sm text-[var(--text-muted)]">
             Embed your query with Ollama, then search PostgreSQL + pgvector. No LLM generation — pure vector similarity.

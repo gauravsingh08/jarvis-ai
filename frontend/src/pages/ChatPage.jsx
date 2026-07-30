@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import AppNav from '../components/AppNav';
 import ChatBubble from '../components/ChatBubble';
 import ChatInput from '../components/ChatInput';
 import DeveloperPanel from '../components/DeveloperPanel';
 import EmptyState from '../components/EmptyState';
 import LoadingIndicator from '../components/LoadingIndicator';
 import ModelSelector from '../components/ModelSelector';
+import PanelEdgeToggle from '../components/PanelEdgeToggle';
 import Sidebar from '../components/Sidebar';
 import SourceCitations from '../components/SourceCitations';
 import TemperatureSlider from '../components/TemperatureSlider';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import { streamMessage } from '../services/chatApi';
 import {
   deleteConversation,
@@ -24,6 +22,7 @@ import { streamRagMessage } from '../services/ragApi';
 const FALLBACK_ERROR_TEXT = 'Sorry, I could not reach the AI service. Is the backend and Ollama running?';
 const LAST_CONV_KEY = 'jarvis-last-conversation-id';
 const KB_TOGGLE_KEY = 'jarvis-use-knowledge';
+const CHAT_SIDEBAR_KEY = 'jarvis-chat-sidebar-open';
 
 function createMessage(role, content, extra = {}) {
   return { id: crypto.randomUUID(), role, content, timestamp: Date.now(), ...extra };
@@ -38,12 +37,23 @@ function mapServerMessages(messages = []) {
   }));
 }
 
+function readChatSidebarOpen() {
+  try {
+    const v = localStorage.getItem(CHAT_SIDEBAR_KEY);
+    if (v === '0') return false;
+    if (v === '1') return true;
+  } catch {
+    /* ignore */
+  }
+  return typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true;
+}
+
 export default function ChatPage() {
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   const [conversations, setConversations] = useState([]);
   const [sidebarLoading, setSidebarLoading] = useState(true);
   const [sidebarError, setSidebarError] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(readChatSidebarOpen);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [streaming, setStreaming] = useState(false);
@@ -52,7 +62,6 @@ export default function ChatPage() {
   const [useKnowledge, setUseKnowledge] = useState(() => localStorage.getItem(KB_TOGGLE_KEY) === 'true');
   const [ragMeta, setRagMeta] = useState(null);
   const [sourcePreview, setSourcePreview] = useState(null);
-  const { theme, toggleTheme } = useTheme();
   const messagesEndRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const abortControllerRef = useRef(null);
@@ -67,6 +76,14 @@ export default function ChatPage() {
   useEffect(() => {
     localStorage.setItem(KB_TOGGLE_KEY, String(useKnowledge));
   }, [useKnowledge]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_SIDEBAR_KEY, sidebarOpen ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [sidebarOpen]);
 
   useEffect(() => {
     if (shouldAutoScrollRef.current) {
@@ -286,13 +303,18 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden">
+    <div className="relative flex h-full w-full overflow-hidden">
       <Sidebar
         conversations={conversations}
         activeId={conversationId}
         loading={sidebarLoading}
         error={sidebarError}
-        onSelect={openConversation}
+        onSelect={(id) => {
+          openConversation(id);
+          if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+            setSidebarOpen(false);
+          }
+        }}
         onNewChat={handleNewChat}
         onRename={handleRename}
         onDelete={handleDelete}
@@ -302,28 +324,32 @@ export default function ChatPage() {
         onClose={() => setSidebarOpen(false)}
       />
 
+      <PanelEdgeToggle
+        open={sidebarOpen}
+        onToggle={() => setSidebarOpen((v) => !v)}
+        panelWidth={280}
+        position="absolute"
+        top="58%"
+        labelOpen="Close chats"
+        labelClosed="Open chats"
+      />
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--header-blur)] px-4 py-3 backdrop-blur-xl md:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--header-blur)] px-4 py-2.5 backdrop-blur-xl md:px-6">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-muted)] md:hidden"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open conversations"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label={sidebarOpen ? 'Close conversations' : 'Open conversations'}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
                 <path fillRule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 5A.75.75 0 012.75 9h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 9.75zm0 5a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75a.75.75 0 01-.75-.75z" clipRule="evenodd" />
               </svg>
             </button>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)]">
-              <span className="text-sm font-semibold text-white">J</span>
-            </div>
-            <div>
-              <h1 className="text-base font-semibold tracking-tight text-[var(--text)]">JARVIS AI</h1>
-              <p className="text-xs text-[var(--text-muted)]">
-                {useKnowledge ? 'Knowledge mode · RAG' : 'Local · Private · Persistent'}
-              </p>
-            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              {useKnowledge ? 'Knowledge mode · RAG' : 'Local chat history'}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -337,10 +363,8 @@ export default function ChatPage() {
               />
               Use Knowledge Base
             </label>
-            <AppNav />
             <ModelSelector selectedModel={selectedModel} onChange={setSelectedModel} disabled={streaming} />
             <TemperatureSlider temperature={temperature} onChange={setTemperature} disabled={streaming} />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
         </header>
 

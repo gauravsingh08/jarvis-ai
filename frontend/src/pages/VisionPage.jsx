@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import AppNav from '../components/AppNav';
 import DeveloperPanel from '../components/DeveloperPanel';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import { fetchVisionStatus, runOcr, streamVisionChat } from '../services/visionApi';
 
 const ACCEPT = 'image/png,image/jpeg,image/jpg,image/webp';
 
 export default function VisionPage() {
-  const { theme, toggleTheme } = useTheme();
   const [models, setModels] = useState([]);
   const [model, setModel] = useState('');
   const [visionReady, setVisionReady] = useState(false);
@@ -136,20 +132,7 @@ export default function VisionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--header-blur)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <p className="text-sm font-semibold tracking-wide">JARVIS Vision</p>
-            <p className="text-xs text-[var(--text-muted)]">Ask questions about images with a local vision model</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AppNav />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          </div>
-        </div>
-      </header>
-
+    <div className="h-full overflow-auto bg-[var(--bg)] text-[var(--text)]">
       <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1.1fr_0.9fr]">
         {!visionReady && (
           <div className="lg:col-span-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">

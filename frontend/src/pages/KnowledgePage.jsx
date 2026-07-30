@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AppNav from '../components/AppNav';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import {
   deleteKnowledgeDocument,
   fetchKnowledgeDocument,
@@ -38,7 +35,6 @@ function statusColor(status) {
 }
 
 export default function KnowledgePage() {
-  const { theme, toggleTheme } = useTheme();
   const [stats, setStats] = useState(null);
   const [docs, setDocs] = useState([]);
   const [query, setQuery] = useState('');
@@ -117,22 +113,9 @@ export default function KnowledgePage() {
   const stageIndex = STAGES.indexOf(activeDoc?.stage || 'UPLOADING');
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">JARVIS</p>
-            <h1 className="text-lg font-semibold">Knowledge Base</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <AppNav />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8 lg:grid-cols-[280px_1fr]">
-        <aside className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+    <div className="h-full overflow-auto bg-[var(--bg)] text-[var(--text)]">
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[280px_1fr]">
+        <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Statistics</h2>
           <Stat label="Total documents" value={stats?.totalDocuments ?? '—'} />
           <Stat label="Total chunks" value={stats?.totalChunks ?? '—'} />

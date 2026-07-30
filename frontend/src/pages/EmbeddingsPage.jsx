@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react';
-import AppNav from '../components/AppNav';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import {
   compareSimilarity,
   fetchEmbeddingModels,
@@ -47,7 +44,6 @@ function VectorTable({ vector, limit = 20 }) {
 }
 
 export default function EmbeddingsPage() {
-  const { theme, toggleTheme } = useTheme();
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
   const [text, setText] = useState('Spring Boot is awesome');
@@ -99,39 +95,26 @@ export default function EmbeddingsPage() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <header className="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--header-blur)] px-4 py-3 backdrop-blur-xl md:px-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)]">
-            <span className="text-sm font-semibold text-white">J</span>
-          </div>
-          <div>
-            <h1 className="text-base font-semibold tracking-tight text-[var(--text)]">Embeddings Playground</h1>
-            <p className="text-xs text-[var(--text-muted)]">Meaning as numbers · Cosine similarity</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <AppNav />
-          <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <span className="hidden sm:inline">Model</span>
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              disabled={models.length === 0}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--text)]"
-            >
-              {models.length === 0 && <option value="">No embed models</option>}
-              {models.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        </div>
-      </header>
-
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 md:px-8">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 md:px-8">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span>Model</span>
+              <select
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                disabled={models.length === 0}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--text)]"
+              >
+                {models.length === 0 && <option value="">No embed models</option>}
+                {models.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           {/* Generate Embedding */}
           <section className="animate-fade-in">
             <h2 className="text-lg font-semibold text-[var(--text)]">Generate Embedding</h2>

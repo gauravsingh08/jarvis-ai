@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import AppNav from '../components/AppNav';
-import ThemeToggle from '../components/ThemeToggle';
-import { useTheme } from '../hooks/useTheme';
 import {
   deleteGeneratedImage,
   editImage,
@@ -21,6 +18,55 @@ const EDIT_PRESETS = [
   { id: 'replace-background', label: 'Replace background' },
   { id: 'change-colors', label: 'Change colors' },
 ];
+
+function EyeIcon({ open }) {
+  if (open) {
+    return (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    );
+  }
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2.5 2.5 0 003.5 3.5" />
+      <path d="M9.9 5.1A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.7 17.7 0 01-4.1 4.8" />
+      <path d="M6.1 6.1C3.9 7.7 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.9-.8" />
+    </svg>
+  );
+}
+
+/** Preview with eye toggle: click eye → blur/hide; click again → show. */
+function BlurHideImage({ src, alt = '', className = '', wrapClassName = '', onImageClick }) {
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    setHidden(true);
+  }, [src]);
+  return (
+    <div className={`relative ${wrapClassName}`}>
+      <img
+        src={src}
+        alt={alt}
+        onClick={onImageClick}
+        className={`${className} transition-[filter,transform] duration-200 ${hidden ? 'blur-xl scale-105' : ''} ${onImageClick ? 'cursor-pointer' : ''}`}
+      />
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setHidden((v) => !v);
+        }}
+        aria-label={hidden ? 'Show image' : 'Hide image'}
+        title={hidden ? 'Show image' : 'Hide image'}
+        className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-black/55 text-white backdrop-blur-sm hover:bg-black/75"
+      >
+        <EyeIcon open={!hidden} />
+      </button>
+    </div>
+  );
+}
 
 function DevRows({ developer }) {
   if (!developer) return null;
@@ -52,7 +98,6 @@ function DevRows({ developer }) {
 }
 
 export default function ImageStudioPage() {
-  const { theme, toggleTheme } = useTheme();
   const [tab, setTab] = useState('edit');
   const [status, setStatus] = useState(null);
   const [templates, setTemplates] = useState([]);
@@ -200,23 +245,7 @@ export default function ImageStudioPage() {
   const shownRequestMs = busy ? elapsedMs : (lastRequestMs ?? selected?.generationTimeMs ?? null);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--header-blur)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <p className="text-sm font-semibold tracking-wide">JARVIS Image Studio</p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Local text-to-image & image-to-image · provider {status?.activeProvider || '…'}
-              {comfyReady ? ' (ComfyUI online)' : ' (ComfyUI offline)'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AppNav />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          </div>
-        </div>
-      </header>
-
+    <div className="h-full overflow-auto bg-[var(--bg)] text-[var(--text)]">
       <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_1fr]">
         {!comfyReady && (
           <div className="lg:col-span-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
@@ -295,7 +324,11 @@ export default function ImageStudioPage() {
             <>
               <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-4 text-center">
                 {editPreview ? (
-                  <img src={editPreview} alt="" className="mx-auto max-h-48 rounded-lg object-contain" />
+                  <BlurHideImage
+                    src={editPreview}
+                    wrapClassName="mx-auto inline-block max-w-full overflow-hidden rounded-lg"
+                    className="mx-auto max-h-48 rounded-lg object-contain"
+                  />
                 ) : (
                   <p className="text-sm text-[var(--text-muted)]">Upload an image for image-to-image</p>
                 )}
@@ -399,10 +432,11 @@ export default function ImageStudioPage() {
         <section className="space-y-4">
           {selected && (
             <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-              <img
+              <BlurHideImage
                 src={generatedImageUrl(selected.imageUrl || selected.id)}
                 alt={selected.prompt}
-                className="max-h-[420px] w-full object-contain bg-black/20"
+                wrapClassName="overflow-hidden bg-black/20"
+                className="max-h-[420px] w-full object-contain"
               />
               <div className="border-t border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
                 {selected.mode} · {selected.provider} · {selected.width}×{selected.height} · seed {selected.seed}
@@ -418,13 +452,12 @@ export default function ImageStudioPage() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {history.map((item) => (
                 <div key={item.id} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                  <button type="button" className="block w-full" onClick={() => setSelected(item)}>
-                    <img
-                      src={generatedImageUrl(item.imageUrl || item.id)}
-                      alt=""
-                      className="h-28 w-full object-cover"
-                    />
-                  </button>
+                  <BlurHideImage
+                    src={generatedImageUrl(item.imageUrl || item.id)}
+                    wrapClassName="w-full overflow-hidden"
+                    className="h-28 w-full object-cover"
+                    onImageClick={() => setSelected(item)}
+                  />
                   <div className="flex items-center justify-between gap-1 px-2 py-1.5">
                     <p className="truncate text-[10px] text-[var(--text-muted)]">
                       {item.mode}

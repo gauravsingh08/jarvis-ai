@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import ConversationItem from './ConversationItem';
 import NewChatButton from './NewChatButton';
 
+const WIDTH = 280;
+
 export default function Sidebar({
   conversations,
   activeId,
@@ -26,20 +28,26 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Mobile overlay */}
       {open && (
         <button
           type="button"
-          aria-label="Close sidebar"
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          aria-label="Close conversations"
+          className="absolute inset-0 z-20 bg-black/40 md:hidden"
           onClick={onClose}
         />
       )}
 
+      {/* Desktop width spacer */}
+      <div
+        className={`hidden shrink-0 transition-[width] duration-200 md:block ${open ? 'w-[280px]' : 'w-0'}`}
+        aria-hidden
+      />
+
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-200 md:static md:z-0 md:translate-x-0 ${
+        className={`absolute inset-y-0 left-0 z-30 flex w-[280px] flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform duration-200 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
+        style={{ maxWidth: WIDTH }}
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-3">
           <NewChatButton onClick={onNewChat} disabled={disabled} />

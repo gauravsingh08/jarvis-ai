@@ -17,6 +17,11 @@ export async function fetchPromptTemplates() {
   return data;
 }
 
+export async function fetchLoras() {
+  const { data } = await api.get('/api/images/loras');
+  return Array.isArray(data) ? data : [];
+}
+
 export async function generateImage(payload) {
   const { data } = await api.post('/api/images/generate', payload);
   return data;

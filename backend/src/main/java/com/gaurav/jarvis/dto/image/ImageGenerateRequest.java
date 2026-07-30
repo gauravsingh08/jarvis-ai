@@ -1,5 +1,8 @@
 package com.gaurav.jarvis.dto.image;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ImageGenerateRequest {
     private String prompt;
     private String negativePrompt;
@@ -10,6 +13,11 @@ public class ImageGenerateRequest {
     private Double cfgScale;
     private Long seed;
     private String templateId;
+    /** Preferred: ordered LoRA stack. */
+    private List<LoraSelectionDto> loras = new ArrayList<>();
+    /** Legacy single-LoRA fields (still accepted if {@code loras} is empty). */
+    private String loraName;
+    private Double loraStrength;
 
     public String getPrompt() {
         return prompt;
@@ -81,5 +89,29 @@ public class ImageGenerateRequest {
 
     public void setTemplateId(String templateId) {
         this.templateId = templateId;
+    }
+
+    public List<LoraSelectionDto> getLoras() {
+        return loras;
+    }
+
+    public void setLoras(List<LoraSelectionDto> loras) {
+        this.loras = loras != null ? loras : new ArrayList<>();
+    }
+
+    public String getLoraName() {
+        return loraName;
+    }
+
+    public void setLoraName(String loraName) {
+        this.loraName = loraName;
+    }
+
+    public Double getLoraStrength() {
+        return loraStrength;
+    }
+
+    public void setLoraStrength(Double loraStrength) {
+        this.loraStrength = loraStrength;
     }
 }

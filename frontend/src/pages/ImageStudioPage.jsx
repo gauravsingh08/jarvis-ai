@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   deleteGeneratedImage,
   editImage,
   fetchImageHistory,
   fetchImageStatus,
+  fetchLoras,
   fetchPromptTemplates,
   formatDuration,
   generateImage,
@@ -38,7 +40,6 @@ function EyeIcon({ open }) {
   );
 }
 
-/** Preview with eye toggle: click eye → blur/hide; click again → show. */
 function BlurHideImage({ src, alt = '', className = '', wrapClassName = '', onImageClick }) {
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
@@ -80,6 +81,11 @@ function DevRows({ developer }) {
     ['Steps', developer.steps],
     ['CFG', developer.cfgScale],
     ['Denoise', developer.denoise],
+    ['LoRAs', Array.isArray(developer.loras)
+      ? developer.loras.map((l) => `${l.name} @ ${l.strength}`).join(', ')
+      : developer.loraName
+        ? `${developer.loraName} @ ${developer.loraStrength}`
+        : null],
     ['Heap used', developer.heapUsedMb != null ? `${developer.heapUsedMb} MB` : null],
     ['Heap max', developer.heapMaxMb != null && developer.heapMaxMb >= 0 ? `${developer.heapMaxMb} MB` : null],
   ];
@@ -97,16 +103,138 @@ function DevRows({ developer }) {
   );
 }
 
+function truncate(text, n = 56) {
+  const s = (text || '').trim();
+  if (!s) return '—';
+  return s.length > n ? `${s.slice(0, n)}…` : s;
+}
+
+function typeMeta(type) {
+  if (type === 'generate') {
+    return {
+      title: 'Text to image',
+      short: 'TXT→IMG',
+      chip: 'bg-sky-500/15 text-sky-400 ring-sky-500/30',
+      bar: 'from-sky-500/20 to-transparent',
+    };
+  }
+  return {
+    title: 'Image to image',
+    short: 'IMG→IMG',
+    chip: 'bg-violet-500/15 text-violet-400 ring-violet-500/30',
+    bar: 'from-violet-500/20 to-transparent',
+  };
+}
+
+function statusMeta(status) {
+  if (status === 'running') return { label: 'Running', className: 'bg-sky-500/15 text-sky-400' };
+  if (status === 'done') return { label: 'Done', className: 'bg-emerald-500/15 text-emerald-400' };
+  if (status === 'error') return { label: 'Failed', className: 'bg-red-500/15 text-red-400' };
+  return { label: 'Queued', className: 'bg-[var(--border)] text-[var(--text-muted)]' };
+}
+
+function SpecChip({ children }) {
+  return (
+    <span className="inline-flex items-center rounded-md bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)] ring-1 ring-[var(--border)]">
+      {children}
+    </span>
+  );
+}
+
+function JobQueue({ jobs, now, onView, onClearFinished }) {
+  if (!jobs.length) return null;
+  const running = jobs.filter((j) => j.status === 'running').length;
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-gradient-to-r from-[var(--accent)]/10 to-transparent px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-[var(--text)]">Shared request queue</p>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {running > 0 ? `${running} running · ` : ''}
+            {jobs.length} total · text-to-image and image-to-image share this queue
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClearFinished}
+          className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+        >
+          Clear finished
+        </button>
+      </div>
+
+      <ul className="max-h-72 divide-y divide-[var(--border)] overflow-y-auto">
+        {jobs.map((job) => {
+          const type = typeMeta(job.type);
+          const st = statusMeta(job.status);
+          const elapsed = job.status === 'running' && job.startedAt
+            ? now - job.startedAt
+            : job.elapsedMs;
+          return (
+            <li key={job.id} className={`relative px-4 py-3 bg-gradient-to-r ${type.bar}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1 ${type.chip}`}>
+                      {type.title}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.className}`}>
+                      {st.label}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--text)]">{truncate(job.label, 72)}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <SpecChip>{job.width}×{job.height}</SpecChip>
+                    <SpecChip>{job.steps} steps</SpecChip>
+                    {job.cfgScale != null && <SpecChip>CFG {job.cfgScale}</SpecChip>}
+                    {Array.isArray(job.loras) && job.loras.length > 0
+                      ? job.loras.map((l) => (
+                        <SpecChip key={l.name}>LoRA {truncate(l.name, 22)} · {l.strength}</SpecChip>
+                      ))
+                      : job.loraName
+                        ? <SpecChip>LoRA {truncate(job.loraName, 28)} · {job.loraStrength ?? 0.8}</SpecChip>
+                        : null}
+                    {job.type === 'edit' && job.denoise != null && (
+                      <SpecChip>denoise {job.denoise}</SpecChip>
+                    )}
+                  </div>
+                  {job.error && <p className="text-xs text-red-400">{job.error}</p>}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                    {elapsed != null ? formatDuration(elapsed) : '—'}
+                  </p>
+                  {job.status === 'done' && job.result && (
+                    <button
+                      type="button"
+                      className="mt-2 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      onClick={() => onView(job.result)}
+                    >
+                      View result
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export default function ImageStudioPage() {
-  const [tab, setTab] = useState('edit');
+  const location = useLocation();
+  const mode = location.pathname.includes('/edit') ? 'edit' : 'generate';
+
   const [status, setStatus] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [jobs, setJobs] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const [lastRequestMs, setLastRequestMs] = useState(null);
+  const [now, setNow] = useState(Date.now());
 
   const [prompt, setPrompt] = useState('');
   const [negativePrompt, setNegativePrompt] = useState('blurry, low quality, deformed, watermark');
@@ -118,6 +246,9 @@ export default function ImageStudioPage() {
   const [seed, setSeed] = useState('');
   const [model, setModel] = useState('SD-1.5');
   const [denoise, setDenoise] = useState(0.55);
+  const [loras, setLoras] = useState([]);
+  const [selectedLoras, setSelectedLoras] = useState([]); // [{ name, strength }]
+  const [loraPick, setLoraPick] = useState('');
 
   const [editFile, setEditFile] = useState(null);
   const [editPreview, setEditPreview] = useState('');
@@ -126,14 +257,16 @@ export default function ImageStudioPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [s, t, h] = await Promise.all([
+      const [s, t, h, l] = await Promise.all([
         fetchImageStatus(),
         fetchPromptTemplates(),
         fetchImageHistory(),
+        fetchLoras(),
       ]);
       setStatus(s);
       setTemplates(Array.isArray(t) ? t : []);
       setHistory(Array.isArray(h) ? h : []);
+      setLoras(Array.isArray(l) ? l : []);
       if (s?.defaultModel) setModel(s.defaultModel);
       setError('');
     } catch (err) {
@@ -155,13 +288,67 @@ export default function ImageStudioPage() {
     return () => URL.revokeObjectURL(url);
   }, [editFile]);
 
+  const modeHistory = useMemo(() => {
+    return history.filter((item) => {
+      const m = String(item.mode || item.developer?.jarvisMode || '').toUpperCase();
+      if (mode === 'generate') {
+        return m === 'GENERATE' || m === 'TXT2IMG';
+      }
+      return m === 'EDIT' || m === 'IMG2IMG';
+    });
+  }, [history, mode]);
+
   useEffect(() => {
-    if (!busy) return undefined;
-    const started = Date.now();
-    setElapsedMs(0);
-    const id = setInterval(() => setElapsedMs(Date.now() - started), 250);
+    setSelected(null);
+  }, [mode]);
+
+  const runningCount = useMemo(
+    () => jobs.filter((j) => j.status === 'running').length,
+    [jobs],
+  );
+
+  useEffect(() => {
+    if (runningCount === 0) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [busy]);
+  }, [runningCount]);
+
+  const patchJob = useCallback((id, patch) => {
+    setJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+  }, []);
+
+  const runJob = useCallback(async (job) => {
+    const t0 = Date.now();
+    patchJob(job.id, { status: 'running', startedAt: t0, error: '' });
+    try {
+      const result = job.type === 'generate'
+        ? await generateImage(job.payload)
+        : await editImage(job.file, job.payload);
+      const finishedAt = Date.now();
+      patchJob(job.id, {
+        status: 'done',
+        finishedAt,
+        elapsedMs: result.generationTimeMs ?? finishedAt - t0,
+        result,
+      });
+      if (result?.id) {
+        setHistory((prev) => {
+          if (prev.some((h) => h.id === result.id)) return prev;
+          return [result, ...prev];
+        });
+        setSelected(result);
+      }
+      await refresh();
+    } catch (err) {
+      const finishedAt = Date.now();
+      patchJob(job.id, {
+        status: 'error',
+        finishedAt,
+        elapsedMs: finishedAt - t0,
+        error: err.response?.data?.error || err.message || 'Job failed',
+      });
+    }
+  }, [patchJob, refresh]);
 
   const applyTemplate = (id) => {
     setTemplateId(id);
@@ -175,63 +362,119 @@ export default function ImageStudioPage() {
     if (t.suggestedCfg != null) setCfgScale(t.suggestedCfg);
   };
 
-  const handleGenerate = async () => {
-    setBusy(true);
+  const addLora = () => {
+    if (!loraPick) return;
+    if (selectedLoras.some((l) => l.name === loraPick)) {
+      setLoraPick('');
+      return;
+    }
+    if (selectedLoras.length >= 5) {
+      setError('Maximum 5 LoRAs per job');
+      return;
+    }
+    setSelectedLoras((prev) => [...prev, { name: loraPick, strength: 0.8 }]);
+    setLoraPick('');
     setError('');
-    setLastRequestMs(null);
-    const t0 = Date.now();
-    try {
-      const result = await generateImage({
+  };
+
+  const updateLoraStrength = (name, strength) => {
+    setSelectedLoras((prev) => prev.map((l) => (l.name === name ? { ...l, strength } : l)));
+  };
+
+  const removeLora = (name) => {
+    setSelectedLoras((prev) => prev.filter((l) => l.name !== name));
+  };
+
+  const enqueueGenerate = () => {
+    if (!prompt.trim()) {
+      setError('Enter a prompt before queueing');
+      return;
+    }
+    setError('');
+    const w = Number(width);
+    const h = Number(height);
+    const s = Number(steps);
+    const loraPayload = selectedLoras.map((l) => ({
+      name: l.name,
+      strength: Number(l.strength),
+    }));
+    const job = {
+      id: crypto.randomUUID(),
+      type: 'generate',
+      label: truncate(prompt),
+      width: w,
+      height: h,
+      steps: s,
+      cfgScale: Number(cfgScale),
+      denoise: null,
+      loras: loraPayload,
+      loraName: loraPayload[0]?.name || null,
+      loraStrength: loraPayload[0]?.strength ?? null,
+      status: 'queued',
+      startedAt: null,
+      finishedAt: null,
+      elapsedMs: null,
+      error: '',
+      result: null,
+      payload: {
         prompt,
         negativePrompt,
         model,
-        width: Number(width),
-        height: Number(height),
-        steps: Number(steps),
+        width: w,
+        height: h,
+        steps: s,
         cfgScale: Number(cfgScale),
         seed: seed === '' ? null : Number(seed),
         templateId: templateId || null,
-      });
-      setLastRequestMs(result.generationTimeMs ?? Date.now() - t0);
-      setSelected(result);
-      await refresh();
-    } catch (err) {
-      setLastRequestMs(Date.now() - t0);
-      setError(err.response?.data?.error || err.message || 'Generation failed');
-    } finally {
-      setBusy(false);
-    }
+        loras: loraPayload,
+      },
+    };
+    setJobs((prev) => [job, ...prev]);
+    void runJob(job);
   };
 
-  const handleEdit = async () => {
+  const enqueueEdit = () => {
     if (!editFile) {
       setError('Upload an image to edit');
       return;
     }
-    setBusy(true);
     setError('');
-    setLastRequestMs(null);
-    const t0 = Date.now();
-    try {
-      const result = await editImage(editFile, {
+    const w = Number(width);
+    const h = Number(height);
+    const s = Number(steps);
+    const job = {
+      id: crypto.randomUUID(),
+      type: 'edit',
+      label: truncate(editPrompt || editPreset || editFile.name),
+      width: w,
+      height: h,
+      steps: s,
+      cfgScale: Number(cfgScale),
+      denoise: Number(denoise),
+      status: 'queued',
+      startedAt: null,
+      finishedAt: null,
+      elapsedMs: null,
+      error: '',
+      result: null,
+      file: editFile,
+      payload: {
         prompt: editPrompt,
         negativePrompt,
         model,
-        steps: Number(steps),
+        steps: s,
         cfgScale: Number(cfgScale),
         seed: seed === '' ? null : Number(seed),
         editPreset: editPreset || null,
         denoise: Number(denoise),
-      });
-      setLastRequestMs(result.generationTimeMs ?? Date.now() - t0);
-      setSelected(result);
-      await refresh();
-    } catch (err) {
-      setLastRequestMs(Date.now() - t0);
-      setError(err.response?.data?.error || err.message || 'Edit failed');
-    } finally {
-      setBusy(false);
-    }
+      },
+    };
+    setJobs((prev) => [job, ...prev]);
+    void runJob(job);
+  };
+
+  const clearFinishedJobs = () => {
+    setJobs((prev) => prev.filter((j) => j.status === 'running' || j.status === 'queued'));
   };
 
   const handleDelete = async (id) => {
@@ -242,7 +485,8 @@ export default function ImageStudioPage() {
 
   const comfyReady = Boolean(status?.comfyuiAvailable);
   const studioReady = comfyReady || status?.ready === true;
-  const shownRequestMs = busy ? elapsedMs : (lastRequestMs ?? selected?.generationTimeMs ?? null);
+  const modeLabel = mode === 'generate' ? 'Text to image' : 'Image to image';
+  const galleryTitle = mode === 'generate' ? 'Generated gallery' : 'Edited gallery';
 
   return (
     <div className="h-full overflow-auto bg-[var(--bg)] text-[var(--text)]">
@@ -254,13 +498,6 @@ export default function ImageStudioPage() {
               {status?.setupHint
                 || 'Start ComfyUI on port 8188 with a diffusion checkpoint. Placeholder painting is disabled.'}
             </p>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-black/30 p-2 text-xs text-amber-50">{`# From the jarvis repo:
-.\\start-comfyui.cmd
-
-# Checkpoint (CPU default):
-#   D:\\ProgramsOrToolsMemory\\ComfyUI\\models\\checkpoints\\${status?.checkpoint || 'v1-5-pruned-emaonly.safetensors'}
-
-# Docs: docs/phase9-multimodal.md`}</pre>
             <button
               type="button"
               onClick={refresh}
@@ -272,22 +509,21 @@ export default function ImageStudioPage() {
         )}
 
         <section className="space-y-4">
-          <div className="flex gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
-            {['generate', 'edit'].map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
-                  tab === id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {id === 'generate' ? 'Text → Image' : 'Image → Image'}
-              </button>
-            ))}
+          <div className={`overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-br ${
+            mode === 'generate' ? 'from-sky-500/10 via-transparent to-transparent' : 'from-violet-500/10 via-transparent to-transparent'
+          } p-4`}>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              Image Studio
+            </p>
+            <h2 className="mt-1 text-lg font-semibold tracking-tight">{modeLabel}</h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              {mode === 'generate'
+                ? 'Queue text prompts. Results appear only in the Generated gallery.'
+                : 'Queue edits from an uploaded image. Results appear only in the Edited gallery.'}
+            </p>
           </div>
 
-          {tab === 'generate' ? (
+          {mode === 'generate' ? (
             <>
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase text-[var(--text-muted)]">Prompt templates</p>
@@ -319,6 +555,79 @@ export default function ImageStudioPage() {
                   placeholder="Describe the image to generate"
                 />
               </label>
+
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">LoRAs</p>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    Optional — stack up to 5 SD 1.5 LoRAs. Folder:{' '}
+                    <span className="font-mono">D:\ProgramsOrToolsMemory\ComfyUI\models\loras</span>
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <select
+                    value={loraPick}
+                    onChange={(e) => setLoraPick(e.target.value)}
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+                  >
+                    <option value="">Add a LoRA…</option>
+                    {loras
+                      .filter((name) => !selectedLoras.some((l) => l.name === name))
+                      .map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={addLora}
+                    disabled={!loraPick || selectedLoras.length >= 5}
+                    className="shrink-0 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--text)] disabled:opacity-40"
+                  >
+                    Add
+                  </button>
+                </div>
+                {selectedLoras.length === 0 ? (
+                  <p className="text-[11px] text-[var(--text-muted)]">None selected — base checkpoint only.</p>
+                ) : (
+                  <ul className="space-y-3">
+                    {selectedLoras.map((l, idx) => (
+                      <li key={l.name} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-[var(--text)]">
+                              #{idx + 1} {l.name}
+                            </p>
+                            <label className="mt-2 block text-[10px] text-[var(--text-muted)]">
+                              Strength: {l.strength}
+                              <input
+                                type="range"
+                                min="0"
+                                max="1.5"
+                                step="0.05"
+                                value={l.strength}
+                                onChange={(e) => updateLoraStrength(l.name, Number(e.target.value))}
+                                className="mt-1 w-full"
+                              />
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeLora(l.name)}
+                            className="shrink-0 text-[10px] text-red-400"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!loras.length && (
+                  <p className="text-[11px] text-amber-500/90">
+                    No LoRA files found yet. Add `.safetensors` to the folder above, then refresh.
+                  </p>
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -395,36 +704,33 @@ export default function ImageStudioPage() {
             <Field label="Model" value={model} onChange={setModel} />
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">API request time</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">
-              {shownRequestMs == null ? '—' : formatDuration(shownRequestMs)}
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              {busy
-                ? 'Running locally via ComfyUI — CPU can take several minutes.'
-                : 'Elapsed time for the last generate/edit API call.'}
-            </p>
-          </div>
-
           <button
             type="button"
-            disabled={busy || !studioReady}
-            onClick={tab === 'generate' ? handleGenerate : handleEdit}
-            className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            disabled={!studioReady || (mode === 'edit' && !editFile)}
+            onClick={mode === 'generate' ? enqueueGenerate : enqueueEdit}
+            className="w-full rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 disabled:opacity-50"
           >
-            {busy
-              ? `Working… ${formatDuration(elapsedMs)}`
-              : !studioReady
-                ? 'ComfyUI required'
-                : tab === 'generate'
-                  ? 'Generate image'
-                  : 'Apply image-to-image'}
+            {!studioReady
+              ? 'ComfyUI required'
+              : mode === 'generate'
+                ? runningCount > 0
+                  ? 'Queue another text-to-image'
+                  : 'Queue text-to-image'
+                : runningCount > 0
+                  ? 'Queue another image-to-image'
+                  : 'Queue image-to-image'}
           </button>
 
           {error && (
             <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
           )}
+
+          <JobQueue
+            jobs={jobs}
+            now={now}
+            onView={setSelected}
+            onClearFinished={clearFinishedJobs}
+          />
 
           <DevRows developer={selected?.developer} />
         </section>
@@ -448,9 +754,21 @@ export default function ImageStudioPage() {
           )}
 
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase text-[var(--text-muted)]">History</p>
+            <div className="mb-2 flex items-end justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">{galleryTitle}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {mode === 'generate'
+                    ? 'Only text-to-image outputs'
+                    : 'Only image-to-image outputs'}
+                </p>
+              </div>
+              <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-muted)] ring-1 ring-[var(--border)]">
+                {modeHistory.length}
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {history.map((item) => (
+              {modeHistory.map((item) => (
                 <div key={item.id} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                   <BlurHideImage
                     src={generatedImageUrl(item.imageUrl || item.id)}
@@ -460,7 +778,7 @@ export default function ImageStudioPage() {
                   />
                   <div className="flex items-center justify-between gap-1 px-2 py-1.5">
                     <p className="truncate text-[10px] text-[var(--text-muted)]">
-                      {item.mode}
+                      {item.width}×{item.height}
                       {item.generationTimeMs != null ? ` · ${formatDuration(item.generationTimeMs)}` : ''}
                     </p>
                     <button
@@ -473,8 +791,10 @@ export default function ImageStudioPage() {
                   </div>
                 </div>
               ))}
-              {!history.length && (
-                <p className="col-span-full text-sm text-[var(--text-muted)]">No generated images yet.</p>
+              {!modeHistory.length && (
+                <p className="col-span-full rounded-xl border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--text-muted)]">
+                  No {mode === 'generate' ? 'generated' : 'edited'} images yet.
+                </p>
               )}
             </div>
           </div>

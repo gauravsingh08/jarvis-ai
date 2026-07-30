@@ -25,6 +25,14 @@ spring:
     # Override with env MYSQL_PASSWORD if your root password differs
     password: ${MYSQL_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # Image Studio holds HTTP threads for a long time while ComfyUI runs
+      maximum-pool-size: 15
+      minimum-idle: 2
+      keepalive-time: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      idle-timeout: 600000
   jpa:
     hibernate:
       ddl-auto: update
@@ -110,6 +118,7 @@ jarvis:
       checkpoint: v1-5-pruned-emaonly.safetensors
       # On GPU systems prefer FLUX: flux1-schnell-fp8.safetensors
       # FLUX fp8 (~16GB) typically needs CUDA; CPU installs should use SD1.5 above.
+      loras-path: ${JARVIS_LORAS_PATH:D:/ProgramsOrToolsMemory/ComfyUI/models/loras}
       # Allow very long CPU runs (60 hours)
       timeout-seconds: 216000
       poll-interval-ms: 1500

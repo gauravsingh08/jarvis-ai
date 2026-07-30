@@ -13,7 +13,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -131,16 +133,27 @@ public class ComfyUiImageModelClient implements ImageModelClient {
                 }
                 JsonNode hist = objectMapper.readTree(histRes.body());
                 JsonNode entry = hist.path(promptId);
-                if (!entry.isMissingNode()) {
-                    statusNode = entry.get("status");
-                    if (entry.has("outputs")) {
-                        outputs = entry.get("outputs");
+                if (entry.isMissingNode()) {
+                    continue;
+                }
+                statusNode = entry.get("status");
+                if (statusNode != null && statusNode.path("status_str").asText("").equalsIgnoreCase("error")) {
+                    throw new ImageGenerationException(
+                            "ComfyUI reported an error for prompt_id=" + promptId + ": " + statusNode);
+                }
+                // Wait until SaveImage (or equivalent) actually published image metadata.
+                // Breaking on an empty "outputs" object causes missed saves while ComfyUI still writes files.
+                if (entry.has("outputs")) {
+                    JsonNode candidate = entry.get("outputs");
+                    if (findFirstImage(candidate) != null) {
+                        outputs = candidate;
                         break;
                     }
-                    if (statusNode != null && statusNode.path("status_str").asText("").equalsIgnoreCase("error")) {
-                        throw new ImageGenerationException(
-                                "ComfyUI reported an error for prompt_id=" + promptId + ": " + statusNode);
-                    }
+                }
+                boolean completed = statusNode != null && statusNode.path("completed").asBoolean(false);
+                if (completed && entry.has("outputs") && findFirstImage(entry.get("outputs")) == null) {
+                    // Completed with no image — keep polling briefly; then fail below on timeout
+                    continue;
                 }
             }
             if (outputs == null) {
@@ -183,6 +196,18 @@ public class ComfyUiImageModelClient implements ImageModelClient {
             meta.put("cfgScale", request.cfgScale());
             meta.put("denoise", request.denoise());
             meta.put("seed", request.seed());
+            if (request.loras() != null && !request.loras().isEmpty()) {
+                List<Map<String, Object>> loraMeta = new ArrayList<>();
+                for (ImageModelRequest.LoraRef ref : request.loras()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", ref.name());
+                    row.put("strength", ref.strength());
+                    loraMeta.add(row);
+                }
+                meta.put("loras", loraMeta);
+                meta.put("loraName", request.loras().get(0).name());
+                meta.put("loraStrength", request.loras().get(0).strength());
+            }
             return new ImageModelResult(viewRes.body(), "image/png", providerId(), meta);
         } catch (ImageGenerationException e) {
             throw e;
@@ -250,17 +275,45 @@ public class ComfyUiImageModelClient implements ImageModelClient {
         ObjectNode i4 = n4.putObject("inputs");
         i4.put("ckpt_name", ckpt);
 
+        // Model/CLIP source for encode + sampler (optionally through chained LoraLoader nodes)
+        String modelNode = "4";
+        String clipNode = "4";
+        int modelSlot = 0;
+        int clipSlot = 1;
+
+        List<ImageModelRequest.LoraRef> loras = request.loras() != null ? request.loras() : List.of();
+        int loraNodeId = 10;
+        for (ImageModelRequest.LoraRef ref : loras) {
+            if (ref == null || ref.name() == null || ref.name().isBlank()) {
+                continue;
+            }
+            String id = String.valueOf(loraNodeId);
+            ObjectNode nLora = root.putObject(id);
+            nLora.put("class_type", "LoraLoader");
+            ObjectNode iLora = nLora.putObject("inputs");
+            iLora.put("lora_name", ref.name());
+            iLora.put("strength_model", ref.strength());
+            iLora.put("strength_clip", ref.strength());
+            iLora.putArray("model").add(modelNode).add(modelSlot);
+            iLora.putArray("clip").add(clipNode).add(clipSlot);
+            modelNode = id;
+            clipNode = id;
+            modelSlot = 0;
+            clipSlot = 1;
+            loraNodeId++;
+        }
+
         ObjectNode n6 = root.putObject("6");
         n6.put("class_type", "CLIPTextEncode");
         ObjectNode i6 = n6.putObject("inputs");
         i6.put("text", request.prompt());
-        i6.putArray("clip").add("4").add(1);
+        i6.putArray("clip").add(clipNode).add(clipSlot);
 
         ObjectNode n7 = root.putObject("7");
         n7.put("class_type", "CLIPTextEncode");
         ObjectNode i7 = n7.putObject("inputs");
         i7.put("text", request.negativePrompt() != null ? request.negativePrompt() : "");
-        i7.putArray("clip").add("4").add(1);
+        i7.putArray("clip").add(clipNode).add(clipSlot);
 
         if (uploadedName != null) {
             ObjectNode n20 = root.putObject("20");
@@ -282,7 +335,7 @@ public class ComfyUiImageModelClient implements ImageModelClient {
             i3.put("sampler_name", "euler");
             i3.put("scheduler", "normal");
             i3.put("denoise", request.denoise() > 0 ? request.denoise() : 0.55);
-            i3.putArray("model").add("4").add(0);
+            i3.putArray("model").add(modelNode).add(modelSlot);
             i3.putArray("positive").add("6").add(0);
             i3.putArray("negative").add("7").add(0);
             i3.putArray("latent_image").add("21").add(0);
@@ -303,7 +356,7 @@ public class ComfyUiImageModelClient implements ImageModelClient {
             i3.put("sampler_name", "euler");
             i3.put("scheduler", "normal");
             i3.put("denoise", 1.0);
-            i3.putArray("model").add("4").add(0);
+            i3.putArray("model").add(modelNode).add(modelSlot);
             i3.putArray("positive").add("6").add(0);
             i3.putArray("negative").add("7").add(0);
             i3.putArray("latent_image").add("5").add(0);

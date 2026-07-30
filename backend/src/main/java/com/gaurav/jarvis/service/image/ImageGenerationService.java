@@ -5,6 +5,7 @@ import com.gaurav.jarvis.config.ImageGenerationProperties;
 import com.gaurav.jarvis.dto.image.GeneratedImageDto;
 import com.gaurav.jarvis.dto.image.ImageEditRequest;
 import com.gaurav.jarvis.dto.image.ImageGenerateRequest;
+import com.gaurav.jarvis.dto.image.LoraSelectionDto;
 import com.gaurav.jarvis.dto.image.PromptTemplateDto;
 import com.gaurav.jarvis.exception.DocumentTooLargeException;
 import com.gaurav.jarvis.exception.ImageGenerationException;
@@ -23,6 +24,7 @@ import java.lang.management.MemoryMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -68,6 +70,8 @@ public class ImageGenerationService {
         status.put("defaultModel", properties.getDefaultModel());
         status.put("comfyuiBaseUrl", properties.getComfyui().getBaseUrl());
         status.put("checkpoint", properties.getComfyui().getCheckpoint());
+        status.put("lorasPath", properties.getComfyui().getLorasPath());
+        status.put("loraCount", listLoras().size());
         if (!comfyUp) {
             status.put("setupHint",
                     "ComfyUI is not reachable at " + properties.getComfyui().getBaseUrl()
@@ -75,6 +79,30 @@ public class ImageGenerationService {
                             + " in models/checkpoints/. See docs/phase9-multimodal.md.");
         }
         return status;
+    }
+
+    public List<String> listLoras() {
+        String configured = properties.getComfyui().getLorasPath();
+        if (configured == null || configured.isBlank()) {
+            return List.of();
+        }
+        Path root = Path.of(configured);
+        if (!Files.isDirectory(root)) {
+            return List.of();
+        }
+        try (var stream = Files.walk(root)) {
+            return stream
+                    .filter(Files::isRegularFile)
+                    .map(p -> root.relativize(p).toString().replace('\\', '/'))
+                    .filter(name -> {
+                        String lower = name.toLowerCase(Locale.ROOT);
+                        return lower.endsWith(".safetensors") || lower.endsWith(".ckpt") || lower.endsWith(".pt");
+                    })
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
     }
 
     private ImageModelClient resolveClientForStatus() {
@@ -247,8 +275,36 @@ public class ImageGenerationService {
                 clamp(steps, 1, 100),
                 cfg,
                 seed,
-                d
+                d,
+                resolveLoras(request)
         );
+    }
+
+    private static final int MAX_LORAS = 5;
+
+    private List<ImageModelRequest.LoraRef> resolveLoras(ImageGenerateRequest request) {
+        List<ImageModelRequest.LoraRef> out = new ArrayList<>();
+        if (request.getLoras() != null) {
+            for (LoraSelectionDto item : request.getLoras()) {
+                if (item == null || item.getName() == null || item.getName().isBlank()) {
+                    continue;
+                }
+                double strength = item.getStrength() != null
+                        ? Math.max(0.0, Math.min(1.5, item.getStrength()))
+                        : 0.8;
+                out.add(new ImageModelRequest.LoraRef(item.getName().trim(), strength));
+                if (out.size() >= MAX_LORAS) {
+                    break;
+                }
+            }
+        }
+        if (out.isEmpty() && request.getLoraName() != null && !request.getLoraName().isBlank()) {
+            double strength = request.getLoraStrength() != null
+                    ? Math.max(0.0, Math.min(1.5, request.getLoraStrength()))
+                    : 0.8;
+            out.add(new ImageModelRequest.LoraRef(request.getLoraName().trim(), strength));
+        }
+        return List.copyOf(out);
     }
 
     private GeneratedImageDto persist(String mode, ImageModelRequest request, ImageModelResult result, long elapsedMs) {
@@ -271,10 +327,25 @@ public class ImageGenerationService {
             developer.put("steps", request.steps());
             developer.put("cfgScale", request.cfgScale());
             developer.put("denoise", request.denoise());
+            if (request.loras() != null && !request.loras().isEmpty()) {
+                List<Map<String, Object>> loraMeta = new ArrayList<>();
+                for (ImageModelRequest.LoraRef ref : request.loras()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", ref.name());
+                    row.put("strength", ref.strength());
+                    loraMeta.add(row);
+                }
+                developer.put("loras", loraMeta);
+                // Back-compat for older UI fields
+                developer.put("loraName", request.loras().get(0).name());
+                developer.put("loraStrength", request.loras().get(0).strength());
+            }
             developer.put("provider", result.provider());
             developer.put("requestTimeMs", elapsedMs);
             developer.put("requestTimeSec", Math.round(elapsedMs / 10.0) / 100.0);
             developer.putAll(result.meta());
+            // Keep JARVIS gallery mode authoritative (Comfy meta uses lowercase "generate")
+            developer.put("jarvisMode", mode);
             putMemory(developer);
 
             GeneratedImageEntity entity = new GeneratedImageEntity();
@@ -293,9 +364,34 @@ public class ImageGenerationService {
             entity.setGenerationTimeMs(elapsedMs);
             entity.setCreatedAt(Instant.now());
             entity.setDeveloperJson(objectMapper.writeValueAsString(developer));
-            repository.save(entity);
+
+            // Long ComfyUI polls can leave the MySQL connection stale — retry saves
+            RuntimeException lastDbError = null;
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                try {
+                    repository.saveAndFlush(entity);
+                    lastDbError = null;
+                    break;
+                } catch (RuntimeException dbError) {
+                    lastDbError = dbError;
+                    try {
+                        Thread.sleep(500L * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new ImageGenerationException("Interrupted while saving generated image", ie);
+                    }
+                }
+            }
+            if (lastDbError != null) {
+                throw new ImageGenerationException(
+                        "Image was generated but failed to save to history (DB). File kept at: "
+                                + file.toAbsolutePath(),
+                        lastDbError);
+            }
 
             return toDto(entity);
+        } catch (ImageGenerationException e) {
+            throw e;
         } catch (IOException e) {
             throw new ImageGenerationException("Failed to store generated image", e);
         }

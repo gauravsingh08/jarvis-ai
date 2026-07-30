@@ -50,6 +50,11 @@ public class ImageGenerationController {
         return promptTemplateService.list();
     }
 
+    @GetMapping("/loras")
+    public List<String> loras() {
+        return imageGenerationService.listLoras();
+    }
+
     @PostMapping("/generate")
     public GeneratedImageDto generate(@RequestBody ImageGenerateRequest request) {
         return imageGenerationService.generate(request);

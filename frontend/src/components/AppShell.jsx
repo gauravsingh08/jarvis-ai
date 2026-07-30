@@ -15,6 +15,7 @@ const RAIL_KEY = 'jarvis-nav-rail-open';
 const PRIMARY = [
   { to: '/', label: 'Chat', match: (p) => p === '/' },
   {
+    id: 'knowledge',
     to: '/knowledge',
     label: 'Knowledge',
     match: (p) => p === '/knowledge' || p === '/embeddings' || p === '/semantic-search',
@@ -25,7 +26,16 @@ const PRIMARY = [
     ],
   },
   { to: '/vision', label: 'Vision', match: (p) => p === '/vision' },
-  { to: '/image-studio', label: 'Image Studio', match: (p) => p === '/image-studio' },
+  {
+    id: 'studio',
+    to: '/image-studio/generate',
+    label: 'Image Studio',
+    match: (p) => p.startsWith('/image-studio'),
+    children: [
+      { to: '/image-studio/generate', label: 'Text to image' },
+      { to: '/image-studio/edit', label: 'Image to image' },
+    ],
+  },
 ];
 
 const PANELS = [
@@ -34,7 +44,7 @@ const PANELS = [
   { id: 'embeddings', match: (p) => p === '/embeddings', Page: EmbeddingsPage },
   { id: 'semantic', match: (p) => p === '/semantic-search', Page: SemanticSearchPage },
   { id: 'vision', match: (p) => p === '/vision', Page: VisionPage },
-  { id: 'image', match: (p) => p === '/image-studio', Page: ImageStudioPage },
+  { id: 'image', match: (p) => p.startsWith('/image-studio'), Page: ImageStudioPage },
 ];
 
 function metaFor(pathname) {
@@ -53,10 +63,20 @@ function metaFor(pathname) {
   if (pathname === '/vision') {
     return { title: 'Vision', subtitle: 'Ask questions about images' };
   }
-  if (pathname === '/image-studio') {
-    return { title: 'Image Studio', subtitle: 'Text-to-image and image-to-image' };
+  if (pathname === '/image-studio/edit' || pathname.endsWith('/edit')) {
+    return { title: 'Image to image', subtitle: 'Edit with local diffusion' };
+  }
+  if (pathname.startsWith('/image-studio')) {
+    return { title: 'Text to image', subtitle: 'Generate with local diffusion' };
   }
   return { title: 'JARVIS', subtitle: 'Local · Private' };
+}
+
+function sectionOpenByPath(pathname) {
+  return {
+    knowledge: pathname === '/knowledge' || pathname === '/embeddings' || pathname === '/semantic-search',
+    studio: pathname.startsWith('/image-studio'),
+  };
 }
 
 function readRailOpen() {
@@ -75,11 +95,7 @@ export default function AppShell() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [railOpen, setRailOpen] = useState(readRailOpen);
-  const [knowledgeOpen, setKnowledgeOpen] = useState(
-    () => location.pathname === '/knowledge'
-      || location.pathname === '/embeddings'
-      || location.pathname === '/semantic-search',
-  );
+  const [sectionOpen, setSectionOpen] = useState(() => sectionOpenByPath(location.pathname));
   const page = metaFor(location.pathname);
 
   useEffect(() => {
@@ -91,16 +107,19 @@ export default function AppShell() {
   }, [railOpen]);
 
   useEffect(() => {
-    if (
-      location.pathname === '/knowledge'
-      || location.pathname === '/embeddings'
-      || location.pathname === '/semantic-search'
-    ) {
-      setKnowledgeOpen(true);
-    }
+    const next = sectionOpenByPath(location.pathname);
+    setSectionOpen((prev) => ({
+      knowledge: next.knowledge ? true : prev.knowledge,
+      studio: next.studio ? true : prev.studio,
+    }));
   }, [location.pathname]);
 
-  // On mobile, close the overlay drawer after navigating
+  useEffect(() => {
+    if (location.pathname === '/image-studio') {
+      navigate('/image-studio/generate', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
       setRailOpen(false);
@@ -108,7 +127,8 @@ export default function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const known = PANELS.some((p) => p.match(location.pathname));
+    const known = PANELS.some((p) => p.match(location.pathname))
+      || location.pathname === '/image-studio';
     if (!known) navigate('/', { replace: true });
   }, [location.pathname, navigate]);
 
@@ -125,7 +145,6 @@ export default function AppShell() {
         />
       )}
 
-      {/* Spacer keeps layout width on desktop when rail is open */}
       <div
         className={`hidden shrink-0 transition-[width] duration-200 lg:block ${railOpen ? 'w-[240px]' : 'w-0'}`}
         aria-hidden
@@ -151,13 +170,14 @@ export default function AppShell() {
             {PRIMARY.map((item) => {
               const active = item.match(location.pathname);
               if (item.children) {
+                const open = sectionOpen[item.id];
                 return (
-                  <div key={item.to} className="space-y-0.5">
+                  <div key={item.id || item.to} className="space-y-0.5">
                     <button
                       type="button"
                       onClick={() => {
-                        setKnowledgeOpen((v) => !v);
-                        if (!active) navigate('/knowledge');
+                        setSectionOpen((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+                        if (!active) navigate(item.to);
                       }}
                       className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
                         active
@@ -166,9 +186,9 @@ export default function AppShell() {
                       }`}
                     >
                       <span>{item.label}</span>
-                      <span className="text-[10px]">{knowledgeOpen ? '▾' : '▸'}</span>
+                      <span className="text-[10px]">{open ? '▾' : '▸'}</span>
                     </button>
-                    {knowledgeOpen && (
+                    {open && (
                       <div className="ml-2 space-y-0.5 border-l border-[var(--border)] pl-2">
                         {item.children.map((child) => {
                           const childActive = location.pathname === child.to;

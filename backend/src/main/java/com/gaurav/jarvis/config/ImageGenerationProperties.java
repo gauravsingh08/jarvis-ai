@@ -102,6 +102,8 @@ public class ImageGenerationProperties {
         /** Workflow preset: {@code checkpoint} (SDXL-style) or {@code flux-schnell}. */
         private String workflow = "checkpoint";
         private String checkpoint = "flux1-schnell-fp8.safetensors";
+        /** Folder of LoRA weights (ComfyUI models/loras). */
+        private String lorasPath = "D:/ProgramsOrToolsMemory/ComfyUI/models/loras";
         private int timeoutSeconds = 216000; // 60 hours
         private int pollIntervalMs = 750;
 
@@ -127,6 +129,14 @@ public class ImageGenerationProperties {
 
         public void setCheckpoint(String checkpoint) {
             this.checkpoint = checkpoint;
+        }
+
+        public String getLorasPath() {
+            return lorasPath;
+        }
+
+        public void setLorasPath(String lorasPath) {
+            this.lorasPath = lorasPath;
         }
 
         public int getTimeoutSeconds() {

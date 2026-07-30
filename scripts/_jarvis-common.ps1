@@ -185,16 +185,29 @@ function Start-JarvisFrontendWindow {
     $launcher = Join-Path $Root "data\tmp\run-frontend.ps1"
     $launcherBody = @"
 Set-Location '$frontend'
-Write-Host 'JARVIS frontend starting...' -ForegroundColor Cyan
+`$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { `$_.IPAddress -notlike '127.*' -and `$_.PrefixOrigin -ne 'WellKnown' } |
+  Select-Object -ExpandProperty IPAddress -Unique)
+Write-Host 'JARVIS frontend starting (LAN enabled)...' -ForegroundColor Cyan
+Write-Host '  PC:    http://localhost:5173' -ForegroundColor Green
+foreach (`$ip in `$ips) {
+  Write-Host ("  Phone: http://{0}:5173  (same Wi-Fi)" -f `$ip) -ForegroundColor Green
+}
+Write-Host 'Backend must be reachable on the same host at port 8080.' -ForegroundColor DarkGray
 npm run dev
 Write-Host ''
 Write-Host 'Frontend exited. Press any key to close.' -ForegroundColor Yellow
 `$null = `$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
 "@
-    $utf8Bom = New-Object System.Text.UTF8Encoding $true
-    [System.IO.File]::WriteAllText($launcher, $launcherBody, $utf8Bom)
+    $bom = New-Object System.Text.UTF8Encoding $true
+    [System.IO.File]::WriteAllText($launcher, $launcherBody, $bom)
 
-    Write-Host "Starting frontend (new window) -> http://localhost:5173" -ForegroundColor Cyan
+    Write-Host "Starting frontend (new window) -> http://localhost:5173 (also LAN)" -ForegroundColor Cyan
+    # Best-effort firewall rules so phones can connect (needs Admin; ignore failures)
+    try {
+        netsh advfirewall firewall add rule name="JARVIS Vite 5173" dir=in action=allow protocol=TCP localport=5173 | Out-Null
+        netsh advfirewall firewall add rule name="JARVIS API 8080" dir=in action=allow protocol=TCP localport=8080 | Out-Null
+    } catch {}
     Start-Process powershell -ArgumentList @(
         "-NoExit",
         "-ExecutionPolicy", "Bypass",

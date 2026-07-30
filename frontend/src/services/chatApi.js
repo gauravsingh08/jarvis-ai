@@ -1,6 +1,22 @@
 import axios from 'axios';
 
-export const BASE_URL = 'http://localhost:8080';
+/**
+ * API base URL:
+ * - VITE_API_BASE_URL if set
+ * - otherwise same hostname as the page (localhost on PC, LAN IP on phone) + :8080
+ */
+function resolveApiBaseUrl() {
+  const fromEnv = import.meta.env.VITE_API_BASE_URL;
+  if (typeof fromEnv === 'string' && fromEnv.trim()) {
+    return fromEnv.trim().replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return `http://${window.location.hostname}:8080`;
+  }
+  return 'http://localhost:8080';
+}
+
+export const BASE_URL = resolveApiBaseUrl();
 
 const api = axios.create({ baseURL: BASE_URL });
 

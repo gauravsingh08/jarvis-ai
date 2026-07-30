@@ -12,8 +12,8 @@ spring:
       location: ${JARVIS_UPLOAD_TMP:D:/Projects/gaurav/ai/jarvis/data/tmp/uploads}
   mvc:
     async:
-      # Image Studio CPU generations can take many minutes
-      request-timeout: 2100000
+      # Image Studio can run many hours on CPU (60h = 216000000 ms)
+      request-timeout: 216000000
   devtools:
     restart:
       enabled: true
@@ -110,6 +110,6 @@ jarvis:
       checkpoint: v1-5-pruned-emaonly.safetensors
       # On GPU systems prefer FLUX: flux1-schnell-fp8.safetensors
       # FLUX fp8 (~16GB) typically needs CUDA; CPU installs should use SD1.5 above.
-      # Allow long CPU runs (user accepts multi-minute generations)
-      timeout-seconds: 1800
+      # Allow very long CPU runs (60 hours)
+      timeout-seconds: 216000
       poll-interval-ms: 1500

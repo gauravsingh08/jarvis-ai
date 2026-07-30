@@ -1,10 +1,10 @@
 import { BASE_URL } from './chatApi';
 import axios from 'axios';
 
-// Image Studio CPU runs can take many minutes
+// Image Studio CPU runs can take many hours
 const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 35 * 60 * 1000,
+  timeout: 60 * 60 * 60 * 1000, // 60 hours
 });
 
 export async function fetchImageStatus() {

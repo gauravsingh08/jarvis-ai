@@ -18,6 +18,7 @@ From the project root `D:\Projects\gaurav\ai\jarvis`, **double-click**:
 | `start-backend.cmd` | Backend only (`http://localhost:8080`) |
 | `start-frontend.cmd` | Frontend only (`http://localhost:5173`) |
 | `start-comfyui.cmd` | ComfyUI for Image Studio (`http://127.0.0.1:8188`) |
+| `stop-comfyui.cmd` | Stops ComfyUI (kills port `8188`) |
 | `stop-jarvis.cmd` | Stops backend + frontend |
 
 Make sure these are already running (usually as Windows services/apps):
@@ -36,6 +37,15 @@ ollama pull nomic-embed-text
 ```
 
 > The backend does not auto-pull models on startup.
+
+### Open on your phone (same Wi‑Fi)
+
+1. Start backend + frontend (`start-jarvis.cmd`).
+2. On the PC, note your LAN IP (frontend window prints `Phone: http://192.168.x.x:5173`).
+3. On the phone browser, open that URL — **not** `localhost`.
+4. If it fails to load, allow Windows Firewall inbound TCP **5173** and **8080** (Private network).
+
+The UI talks to the API on the same host at port `8080` automatically.
 
 ## API
 

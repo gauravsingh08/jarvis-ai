@@ -102,7 +102,7 @@ public class ImageGenerationProperties {
         /** Workflow preset: {@code checkpoint} (SDXL-style) or {@code flux-schnell}. */
         private String workflow = "checkpoint";
         private String checkpoint = "flux1-schnell-fp8.safetensors";
-        private int timeoutSeconds = 180;
+        private int timeoutSeconds = 216000; // 60 hours
         private int pollIntervalMs = 750;
 
         public String getBaseUrl() {

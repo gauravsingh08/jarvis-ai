@@ -13,7 +13,7 @@ Write-Host "Root: $root"
 Write-JarvisHealth
 
 if (-not (Test-PortListening -Port 11434)) {
-    Write-Host "WARNING: Ollama is not listening on 11434. Chat/Vision will fail until Ollama is running." -ForegroundColor Yellow
+    Write-Host "WARNING: Ollama is not listening on 11434. Run start-ollama.cmd first (Chat/Voice need it)." -ForegroundColor Yellow
 }
 if (-not (Test-PortListening -Port 3306)) {
     Write-Host "WARNING: MySQL is not on 3306. Chat history may fail." -ForegroundColor Yellow

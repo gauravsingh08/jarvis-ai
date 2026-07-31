@@ -7,6 +7,7 @@ import com.gaurav.jarvis.config.KnowledgeProperties;
 import com.gaurav.jarvis.config.MemoryProperties;
 import com.gaurav.jarvis.config.VectorProperties;
 import com.gaurav.jarvis.config.VisionProperties;
+import com.gaurav.jarvis.config.VoiceProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -19,7 +20,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
         KnowledgeProperties.class,
         VisionProperties.class,
         ImageGenerationProperties.class,
-        AdvancedEditorProperties.class
+        AdvancedEditorProperties.class,
+        VoiceProperties.class
 })
 public class JarvisApplication {
 

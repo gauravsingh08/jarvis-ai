@@ -8,4 +8,4 @@ Stop-PortProcess -Port 8080 -Label "backend"
 Stop-PortProcess -Port 5173 -Label "frontend"
 Start-Sleep -Seconds 1
 Write-JarvisHealth
-Write-Host "Done. (Ollama / MySQL / Postgres left running.)" -ForegroundColor Green
+Write-Host "Done. (Ollama / MySQL / Postgres left running. Use stop-ollama.cmd to stop Ollama.)" -ForegroundColor Green

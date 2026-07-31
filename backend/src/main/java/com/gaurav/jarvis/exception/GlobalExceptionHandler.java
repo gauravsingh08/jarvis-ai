@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -76,6 +77,16 @@ public class GlobalExceptionHandler {
                 ? VECTOR_DB_UNAVAILABLE_MESSAGE
                 : DB_UNAVAILABLE_MESSAGE;
         return streamAwareError(request, message, message);
+    }
+
+    /**
+     * Controllers (e.g. Voice) throw {@link ResponseStatusException} with a real reason.
+     * Do not rewrite those into the generic Ollama hint.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
+        String message = ex.getReason() != null ? ex.getReason() : ex.getStatusCode().toString();
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", message));
     }
 
     @ExceptionHandler(Exception.class)

@@ -10,6 +10,7 @@ import ImageStudioPage from '../pages/ImageStudioPage';
 import KnowledgePage from '../pages/KnowledgePage';
 import SemanticSearchPage from '../pages/SemanticSearchPage';
 import VisionPage from '../pages/VisionPage';
+import VoicePage from '../pages/VoicePage';
 
 const RAIL_KEY = 'jarvis-nav-rail-open';
 
@@ -27,6 +28,7 @@ const PRIMARY = [
     ],
   },
   { to: '/vision', label: 'Vision', match: (p) => p === '/vision' },
+  { to: '/voice', label: 'Voice', match: (p) => p === '/voice' },
   {
     id: 'studio',
     to: '/image-studio/generate',
@@ -46,6 +48,7 @@ const PANELS = [
   { id: 'embeddings', match: (p) => p === '/embeddings', Page: EmbeddingsPage },
   { id: 'semantic', match: (p) => p === '/semantic-search', Page: SemanticSearchPage },
   { id: 'vision', match: (p) => p === '/vision', Page: VisionPage },
+  { id: 'voice', match: (p) => p === '/voice', Page: VoicePage },
   { id: 'image', match: (p) => p.startsWith('/image-studio'), Page: ImageStudioPage },
   { id: 'advanced-editor', match: (p) => p.startsWith('/advanced-editor'), Page: AdvancedAiEditorPage },
 ];
@@ -65,6 +68,9 @@ function metaFor(pathname) {
   }
   if (pathname === '/vision') {
     return { title: 'Vision', subtitle: 'Ask questions about images' };
+  }
+  if (pathname === '/voice') {
+    return { title: 'Voice', subtitle: 'STT · TTS · Voice-to-voice' };
   }
   if (pathname.startsWith('/advanced-editor')) {
     return { title: 'Advanced AI Editor', subtitle: 'Multi-stage quality editing' };

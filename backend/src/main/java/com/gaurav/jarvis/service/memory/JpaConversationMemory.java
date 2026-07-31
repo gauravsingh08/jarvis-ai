@@ -149,9 +149,12 @@ public class JpaConversationMemory implements ConversationMemory {
     }
 
     private ConversationEntity getOrCreateEntity(String conversationId) {
-        return conversationRepository.findById(conversationId).orElseGet(() -> {
+        String id = (conversationId == null || conversationId.isBlank())
+                ? UUID.randomUUID().toString()
+                : conversationId.trim();
+        return conversationRepository.findById(id).orElseGet(() -> {
             ConversationEntity entity = new ConversationEntity();
-            entity.setId(conversationId);
+            entity.setId(id);
             entity.setTitle("New Chat");
             entity.setStatus(ConversationStatus.ACTIVE);
             return conversationRepository.save(entity);

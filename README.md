@@ -17,13 +17,15 @@ From the project root `D:\Projects\gaurav\ai\jarvis`, **double-click**:
 | `start-jarvis.cmd` | Starts **backend + frontend** (two windows) |
 | `start-backend.cmd` | Backend only (`http://localhost:8080`) |
 | `start-frontend.cmd` | Frontend only (`http://localhost:5173`) |
+| `start-ollama.cmd` | Ollama chat/vision (`http://127.0.0.1:11434`) — D: models, ctx 4096 |
+| `stop-ollama.cmd` | Stops Ollama (kills port `11434`) |
 | `start-comfyui.cmd` | ComfyUI for Image Studio (`http://127.0.0.1:8188`) |
 | `stop-comfyui.cmd` | Stops ComfyUI (kills port `8188`) |
 | `stop-jarvis.cmd` | Stops backend + frontend |
 
-Make sure these are already running (usually as Windows services/apps):
+Also keep running:
 
-- **Ollama** (chat / vision) — port `11434`
+- **Ollama** — `start-ollama.cmd` (port `11434`; needed for Chat / Voice↔Voice)
 - **MySQL** (chat history) — port `3306`
 - **PostgreSQL** (knowledge / RAG) — port `5432`
 

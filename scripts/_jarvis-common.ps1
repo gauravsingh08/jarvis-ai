@@ -80,7 +80,7 @@ function Write-JarvisHealth {
     Write-Host "=== JARVIS dependency check ===" -ForegroundColor Cyan
 
     $checks = @(
-        @{ Name = "Ollama"; Port = 11434; Hint = "Start Ollama app" },
+        @{ Name = "Ollama"; Port = 11434; Hint = "Run start-ollama.cmd" },
         @{ Name = "MySQL"; Port = 3306; Hint = "Start MySQL service" },
         @{ Name = "PostgreSQL"; Port = 5432; Hint = "Start Postgres service" },
         @{ Name = "Backend"; Port = 8080; Hint = "Run start-backend.cmd" },

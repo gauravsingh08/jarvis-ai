@@ -122,3 +122,13 @@ jarvis:
       # Allow very long CPU runs (60 hours)
       timeout-seconds: 216000
       poll-interval-ms: 1500
+  advanced-editor:
+    storage-path: ${JARVIS_ADVANCED_EDITOR_PATH:D:/Projects/gaurav/ai/jarvis/data/advanced-editor}
+    save-intermediates: true
+    max-concurrent-jobs: 1
+    stub-delay-ms: 400
+    worker:
+      enabled: true
+      base-url: ${ADVANCED_EDITOR_WORKER_URL:http://127.0.0.1:8190}
+      # SDXL inpaint on CPU can take many hours (up to 24h)
+      timeout-seconds: ${ADVANCED_EDITOR_WORKER_TIMEOUT:86400}

@@ -45,36 +45,37 @@ Config:
 - `jarvis.vision.default-model` (env `JARVIS_VISION_MODEL`) — preference only; UI lists installed VLMs
 - OCR uses the same vision model with an extraction prompt (no Tesseract required)
 
-### 2) Image Studio — ComfyUI + FLUX.1 Schnell (required)
+### 2) Image Studio — ComfyUI + SD 1.5 (required locally)
 
 Placeholder painting is **disabled** when `jarvis.image.require-provider: true` (default). Studio will refuse generate/edit until ComfyUI is up.
 
-On **CPU-only** hosts (no CUDA), FLUX fp8 often OOMs. Use SD 1.5 for local smoke tests:
+**This machine (GeForce 940MX, ~2 GB VRAM, Maxwell):** stay on **SD 1.5** with `--lowvram`. Do **not** switch to FLUX — it will not fit reliably in 2 GB.
 
 - Checkpoint: `v1-5-pruned-emaonly.safetensors`
 - Config: `jarvis.image.comfyui.checkpoint: v1-5-pruned-emaonly.safetensors`
+- Start flags: `.\scripts\start-comfyui.ps1` uses `--lowvram --disable-cuda-malloc` when CUDA is available (Maxwell needs the malloc flag); use `--novram` if you still OOM. Falls back to `--cpu` when CUDA is unavailable.
 
-On **GPU**, prefer FLUX Schnell fp8 as designed.
+CUDA torch note (940MX / driver ~472): use **Python 3.10** + a **cu118** wheel that still runs on Maxwell (verified: `torch==2.4.1+cu118`). After `pip install -r requirements.txt`, re-pin CUDA torch if pip replaced it with a CPU build. CPU backup venv (if present): `D:\ProgramsOrToolsMemory\ComfyUI\.venv-cpu`.
 
 ```powershell
 # Clone (example path)
 git clone https://github.com/comfyanonymous/ComfyUI.git D:\ProgramsOrToolsMemory\ComfyUI
 cd D:\ProgramsOrToolsMemory\ComfyUI
-# Use a real Python install (winget install Python.Python.3.12) — not the Windows Store stub
-py -3.12 -m venv .venv
+# GPU/Maxwell: Python 3.10. CPU-only hosts can use 3.12.
+py -3.10 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install torch==2.4.1+cu118 torchvision==0.19.1+cu118 torchaudio==2.4.1+cu118 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
+# If torch became a CPU wheel, reinstall the cu118 lines above.
 
-# Download FLUX.1 Schnell fp8 checkpoint into models\checkpoints\
-# https://huggingface.co/Comfy-Org/flux1-schnell/resolve/main/flux1-schnell-fp8.safetensors
+# SD 1.5 checkpoint into models\checkpoints\
+# (FLUX is optional on larger GPUs only)
 
-# Prefer GPU torch if you have CUDA. If torch has no CUDA, start with --cpu:
+# From the JARVIS repo:
 #   .\scripts\start-comfyui.ps1
-# or:
-python main.py --listen 127.0.0.1 --port 8188 --cpu
 ```
 
-> Tip: from the JARVIS repo you can run `.\scripts\start-comfyui.ps1` — it auto-adds `--cpu` when CUDA is unavailable.
+> Tip: `.\scripts\start-comfyui.ps1` auto-adds `--lowvram --disable-cuda-malloc` when `torch.cuda.is_available()`, else `--cpu`.
 
 JARVIS config (`application.yml`):
 
@@ -83,7 +84,7 @@ jarvis.image.provider: comfyui
 jarvis.image.require-provider: true
 jarvis.image.comfyui.base-url: http://127.0.0.1:8188
 jarvis.image.comfyui.workflow: checkpoint
-# CPU hosts: v1-5-pruned-emaonly.safetensors | GPU hosts: flux1-schnell-fp8.safetensors
+# ~2 GB / CPU: v1-5-pruned-emaonly.safetensors (not FLUX on this GPU)
 jarvis.image.comfyui.checkpoint: v1-5-pruned-emaonly.safetensors
 ```
 

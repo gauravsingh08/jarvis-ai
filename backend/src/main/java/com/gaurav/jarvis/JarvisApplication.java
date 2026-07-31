@@ -1,5 +1,6 @@
 package com.gaurav.jarvis;
 
+import com.gaurav.jarvis.advancededitor.config.AdvancedEditorProperties;
 import com.gaurav.jarvis.config.EmbeddingProperties;
 import com.gaurav.jarvis.config.ImageGenerationProperties;
 import com.gaurav.jarvis.config.KnowledgeProperties;
@@ -17,7 +18,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
         VectorProperties.class,
         KnowledgeProperties.class,
         VisionProperties.class,
-        ImageGenerationProperties.class
+        ImageGenerationProperties.class,
+        AdvancedEditorProperties.class
 })
 public class JarvisApplication {
 

@@ -5,6 +5,7 @@ import ThemeToggle from './ThemeToggle';
 import { useTheme } from '../hooks/useTheme';
 import ChatPage from '../pages/ChatPage';
 import EmbeddingsPage from '../pages/EmbeddingsPage';
+import AdvancedAiEditorPage from '../pages/AdvancedAiEditorPage';
 import ImageStudioPage from '../pages/ImageStudioPage';
 import KnowledgePage from '../pages/KnowledgePage';
 import SemanticSearchPage from '../pages/SemanticSearchPage';
@@ -29,11 +30,12 @@ const PRIMARY = [
   {
     id: 'studio',
     to: '/image-studio/generate',
-    label: 'Image Studio',
-    match: (p) => p.startsWith('/image-studio'),
+    label: 'AI Image Studio',
+    match: (p) => p.startsWith('/image-studio') || p.startsWith('/advanced-editor'),
     children: [
-      { to: '/image-studio/generate', label: 'Text to image' },
-      { to: '/image-studio/edit', label: 'Image to image' },
+      { to: '/image-studio/generate', label: 'Quick Generator' },
+      { to: '/image-studio/edit', label: 'Quick Generator · Edit' },
+      { to: '/advanced-editor', label: 'Advanced AI Editor' },
     ],
   },
 ];
@@ -45,6 +47,7 @@ const PANELS = [
   { id: 'semantic', match: (p) => p === '/semantic-search', Page: SemanticSearchPage },
   { id: 'vision', match: (p) => p === '/vision', Page: VisionPage },
   { id: 'image', match: (p) => p.startsWith('/image-studio'), Page: ImageStudioPage },
+  { id: 'advanced-editor', match: (p) => p.startsWith('/advanced-editor'), Page: AdvancedAiEditorPage },
 ];
 
 function metaFor(pathname) {
@@ -63,11 +66,14 @@ function metaFor(pathname) {
   if (pathname === '/vision') {
     return { title: 'Vision', subtitle: 'Ask questions about images' };
   }
+  if (pathname.startsWith('/advanced-editor')) {
+    return { title: 'Advanced AI Editor', subtitle: 'Multi-stage quality editing' };
+  }
   if (pathname === '/image-studio/edit' || pathname.endsWith('/edit')) {
-    return { title: 'Image to image', subtitle: 'Edit with local diffusion' };
+    return { title: 'Quick Generator · Edit', subtitle: 'SD 1.5 image-to-image' };
   }
   if (pathname.startsWith('/image-studio')) {
-    return { title: 'Text to image', subtitle: 'Generate with local diffusion' };
+    return { title: 'Quick Generator', subtitle: 'SD 1.5 text-to-image' };
   }
   return { title: 'JARVIS', subtitle: 'Local · Private' };
 }
@@ -75,7 +81,7 @@ function metaFor(pathname) {
 function sectionOpenByPath(pathname) {
   return {
     knowledge: pathname === '/knowledge' || pathname === '/embeddings' || pathname === '/semantic-search',
-    studio: pathname.startsWith('/image-studio'),
+    studio: pathname.startsWith('/image-studio') || pathname.startsWith('/advanced-editor'),
   };
 }
 
